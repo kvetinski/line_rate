@@ -9,7 +9,7 @@ Build LineRate as a tutorial-first performance lab for large-file IPv4 deduplica
 - [x] Create the repo skeleton: `rust/`, `go/`, `tools/generator`, `tools/validator`, `scripts/`, `results/`, `docs/`, `lessons/`, `Makefile`, `.gitignore`.
 - [x] Implement correctness tooling first: deterministic dataset generator and validator.
 - [x] Implement shared parser/chunking behavior in Rust and Go: direct byte IPv4 parsing, mmap input, newline-aligned chunks.
-- [ ] Build the first useful variant in both languages: `local-hashset`, optimized for huge low-cardinality files.
+- [x] Build the first useful variant in both languages: `local-hashset`, optimized for huge low-cardinality files.
 - [ ] Add build and benchmark automation: release builds, matrix runner, CSV output, summary script.
 - [ ] Add comparison variants: `local-bitmap`, then `atomic-bitmap`.
 - [ ] Add performance tooling: `perf_stat.sh`, optional `drop_cache.sh`, warm-cache and cold-cache benchmark modes.
