@@ -1,0 +1,13 @@
+# Build outputs
+bin/
+rust/target/
+
+# Generated datasets and benchmark outputs
+data/
+results/*.csv
+
+# Local/editor files
+.codex
+.DS_Store
+*.swp
+*.swo
