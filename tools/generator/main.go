@@ -1,0 +1,238 @@
+package main
+
+import (
+	"bufio"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"math"
+	"math/rand"
+	"os"
+	"path/filepath"
+	"strconv"
+)
+
+const bytesPerGB = 1024 * 1024 * 1024
+
+type generatorConfig struct {
+	Output       string
+	SizeGB       float64
+	Unique       int
+	Seed         int64
+	Distribution string
+}
+
+type generatorStats struct {
+	Output       string
+	TargetBytes  int64
+	WrittenBytes int64
+	Unique       int
+	Seed         int64
+	Distribution string
+}
+
+func main() {
+	cfg := parseFlags()
+
+	stats, err := generate(cfg)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "error=%q\n", err.Error())
+		os.Exit(1)
+	}
+
+	fmt.Printf("output=%s\n", stats.Output)
+	fmt.Printf("target_bytes=%d\n", stats.TargetBytes)
+	fmt.Printf("written_bytes=%d\n", stats.WrittenBytes)
+	fmt.Printf("unique=%d\n", stats.Unique)
+	fmt.Printf("seed=%d\n", stats.Seed)
+	fmt.Printf("distribution=%s\n", stats.Distribution)
+	fmt.Println("status=ok")
+}
+
+func parseFlags() generatorConfig {
+	cfg := generatorConfig{}
+
+	flag.StringVar(&cfg.Output, "output", "", "output file path")
+	flag.Float64Var(&cfg.SizeGB, "size-gb", 0, "target output size in GiB")
+	flag.IntVar(&cfg.Unique, "unique", 0, "number of unique IPv4 addresses to use")
+	flag.Int64Var(&cfg.Seed, "seed", 42, "deterministic seed")
+	flag.StringVar(&cfg.Distribution, "distribution", "uniform", "distribution: uniform or skewed")
+	flag.Parse()
+
+	return cfg
+}
+
+func generate(cfg generatorConfig) (generatorStats, error) {
+	targetBytes, err := validateConfig(cfg)
+	if err != nil {
+		return generatorStats{}, err
+	}
+
+	if err := ensureParentDir(cfg.Output); err != nil {
+		return generatorStats{}, err
+	}
+
+	file, err := os.Create(cfg.Output)
+	if err != nil {
+		return generatorStats{}, err
+	}
+	defer file.Close()
+
+	writer := bufio.NewWriterSize(file, 4*1024*1024)
+	stats := generatorStats{
+		Output:       cfg.Output,
+		TargetBytes:  targetBytes,
+		Unique:       cfg.Unique,
+		Seed:         cfg.Seed,
+		Distribution: cfg.Distribution,
+	}
+
+	line := make([]byte, 0, 16)
+	writeIP := func(index int) error {
+		line = appendIPv4Line(line[:0], ipForIndex(index, cfg.Seed))
+		n, err := writer.Write(line)
+		stats.WrittenBytes += int64(n)
+		if err != nil {
+			return err
+		}
+		if n != len(line) {
+			return io.ErrShortWrite
+		}
+		return nil
+	}
+
+	for index := 0; index < cfg.Unique && stats.WrittenBytes < targetBytes; index++ {
+		if err := writeIP(index); err != nil {
+			return generatorStats{}, err
+		}
+	}
+
+	chooser := newIndexChooser(cfg.Unique, cfg.Seed, cfg.Distribution)
+	for stats.WrittenBytes < targetBytes {
+		if err := writeIP(chooser.next()); err != nil {
+			return generatorStats{}, err
+		}
+	}
+
+	if err := writer.Flush(); err != nil {
+		return generatorStats{}, err
+	}
+	if err := file.Sync(); err != nil {
+		return generatorStats{}, err
+	}
+
+	return stats, nil
+}
+
+func validateConfig(cfg generatorConfig) (int64, error) {
+	if cfg.Output == "" {
+		return 0, errors.New("--output is required")
+	}
+	if cfg.SizeGB <= 0 || math.IsNaN(cfg.SizeGB) || math.IsInf(cfg.SizeGB, 0) {
+		return 0, errors.New("--size-gb must be a positive finite number")
+	}
+	if cfg.Unique <= 0 {
+		return 0, errors.New("--unique must be greater than zero")
+	}
+	if uint64(cfg.Unique) > uint64(math.MaxUint32)+1 {
+		return 0, errors.New("--unique cannot exceed the IPv4 address space")
+	}
+	if cfg.Distribution != "uniform" && cfg.Distribution != "skewed" {
+		return 0, errors.New("--distribution must be uniform or skewed")
+	}
+
+	targetBytes := math.Ceil(cfg.SizeGB * bytesPerGB)
+	if targetBytes > float64(math.MaxInt64) {
+		return 0, errors.New("--size-gb is too large")
+	}
+	if targetBytes < 1 {
+		targetBytes = 1
+	}
+
+	return int64(targetBytes), nil
+}
+
+func ensureParentDir(path string) error {
+	dir := filepath.Dir(path)
+	if dir == "." || dir == "" {
+		return nil
+	}
+	return os.MkdirAll(dir, 0o755)
+}
+
+type indexChooser struct {
+	unique       int
+	distribution string
+	rng          *rand.Rand
+	offset       int
+	sequence     uint64
+	heavyCount   int
+}
+
+func newIndexChooser(unique int, seed int64, distribution string) *indexChooser {
+	rng := rand.New(rand.NewSource(seed))
+	offset := 0
+	if unique > 1 {
+		offset = rng.Intn(unique)
+	}
+
+	heavyCount := unique / 100
+	if heavyCount < 1 {
+		heavyCount = 1
+	}
+	if heavyCount > 1024 {
+		heavyCount = 1024
+	}
+	if heavyCount > unique {
+		heavyCount = unique
+	}
+
+	return &indexChooser{
+		unique:       unique,
+		distribution: distribution,
+		rng:          rng,
+		offset:       offset,
+		heavyCount:   heavyCount,
+	}
+}
+
+func (c *indexChooser) next() int {
+	if c.unique == 1 {
+		return 0
+	}
+
+	if c.distribution == "uniform" {
+		index := int((uint64(c.offset) + c.sequence) % uint64(c.unique))
+		c.sequence++
+		return index
+	}
+
+	if c.heavyCount == c.unique || c.rng.Intn(100) < 80 {
+		return c.rng.Intn(c.heavyCount)
+	}
+
+	return c.heavyCount + c.rng.Intn(c.unique-c.heavyCount)
+}
+
+func ipForIndex(index int, seed int64) uint32 {
+	x := uint32(index) + uint32(seed)
+	x ^= x >> 16
+	x *= 0x7feb352d
+	x ^= x >> 15
+	x *= 0x846ca68b
+	x ^= x >> 16
+	return x
+}
+
+func appendIPv4Line(dst []byte, ip uint32) []byte {
+	dst = strconv.AppendUint(dst, uint64(byte(ip>>24)), 10)
+	dst = append(dst, '.')
+	dst = strconv.AppendUint(dst, uint64(byte(ip>>16)), 10)
+	dst = append(dst, '.')
+	dst = strconv.AppendUint(dst, uint64(byte(ip>>8)), 10)
+	dst = append(dst, '.')
+	dst = strconv.AppendUint(dst, uint64(byte(ip)), 10)
+	dst = append(dst, '\n')
+	return dst
+}
