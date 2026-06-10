@@ -1,0 +1,92 @@
+package main
+
+import (
+	"fmt"
+	"sync"
+)
+
+type localHashSetError struct {
+	byteOffset int
+}
+
+func (e localHashSetError) Error() string {
+	return fmt.Sprintf("invalid IPv4 line at byte offset %d", e.byteOffset)
+}
+
+func runLocalHashSet(data []byte, workers int) (int, error) {
+	if workers <= 0 {
+		return 0, fmt.Errorf("workers must be greater than zero")
+	}
+	if len(data) == 0 {
+		return 0, nil
+	}
+
+	ranges := splitChunks(data, workers)
+	localSets := make([]map[uint32]struct{}, len(ranges))
+	errs := make(chan error, len(ranges))
+
+	var wg sync.WaitGroup
+	for i, r := range ranges {
+		i, r := i, r
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+
+			set, err := collectChunk(data, r[0], r[1])
+			if err != nil {
+				errs <- err
+				return
+			}
+			localSets[i] = set
+		}()
+	}
+
+	wg.Wait()
+	close(errs)
+
+	if err := <-errs; err != nil {
+		return 0, err
+	}
+
+	merged := make(map[uint32]struct{})
+	for _, local := range localSets {
+		for ip := range local {
+			merged[ip] = struct{}{}
+		}
+	}
+
+	return len(merged), nil
+}
+
+func collectChunk(data []byte, start, end int) (map[uint32]struct{}, error) {
+	set := make(map[uint32]struct{})
+	chunk := data[start:end]
+	lineStart := 0
+
+	for i, b := range chunk {
+		if b == '\n' {
+			if err := collectLine(set, chunk[lineStart:i+1], start+lineStart); err != nil {
+				return nil, err
+			}
+			lineStart = i + 1
+		}
+	}
+
+	if lineStart < len(chunk) {
+		if err := collectLine(set, chunk[lineStart:], start+lineStart); err != nil {
+			return nil, err
+		}
+	}
+
+	return set, nil
+}
+
+func collectLine(set map[uint32]struct{}, line []byte, byteOffset int) error {
+	ip, ok := parseIPv4(line)
+	if !ok {
+		return localHashSetError{byteOffset: byteOffset}
+	}
+
+	set[ip] = struct{}{}
+	return nil
+}

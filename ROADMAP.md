@@ -11,10 +11,16 @@ Build LineRate as a tutorial-first performance lab for large-file IPv4 deduplica
 - [x] Implement shared parser/chunking behavior in Rust and Go: direct byte IPv4 parsing, mmap input, newline-aligned chunks.
 - [x] Build the first useful variant in both languages: `local-hashset`, optimized for huge low-cardinality files.
 - [x] Add build and benchmark automation: release builds, matrix runner, CSV output, summary script.
-- [ ] Add comparison variants: `local-bitmap`, then `atomic-bitmap`.
-- [ ] Add performance tooling: `perf_stat.sh`, optional `drop_cache.sh`, warm-cache and cold-cache benchmark modes.
-- [ ] Write tutorial docs: naive reading, buffered reading, mmap, byte parsing, atomics, thread-local state, low-cardinality optimization, worker scaling, methodology.
-- [ ] Run real benchmark sets: small 1GB, medium 10GB, huge 70GB or 200GB low-cardinality, plus one high-cardinality dataset.
+- [x] Add comparison variants: `local-bitmap`, then `atomic-bitmap`.
+- [x] Add performance tooling: `perf_stat.sh`, optional `drop_cache.sh`, warm-cache and cold-cache benchmark modes.
+- [x] Write tutorial docs: naive reading, buffered reading, mmap, byte parsing, atomics, thread-local state, low-cardinality optimization, worker scaling, methodology.
+- [x] Run real benchmark sets: small 1GB, medium 10GB, huge 100GB low-cardinality, plus one high-cardinality dataset.
+  - [x] Validate and summarize 1GB low-cardinality local-hashset results.
+  - [x] Validate and summarize 10GB low-cardinality local-hashset results.
+  - [x] Validate and summarize 100GB low-cardinality local-hashset results.
+  - [x] Add SVG charts for current benchmark results.
+  - [x] Run 1GB high-cardinality comparison dataset.
+  - [ ] Optional future pass: run 200GB low-cardinality dataset on a machine with enough disk headroom.
 - [ ] Polish README around findings, reproduction commands, caveats, and professional positioning.
 
 ## Interfaces To Lock

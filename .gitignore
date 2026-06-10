@@ -1,6 +1,8 @@
 # Build outputs
 bin/
-rust/target/
+target/
+**/target/
+.cache/
 
 # Generated datasets and benchmark outputs
 data/
@@ -9,5 +11,7 @@ results/*.csv
 # Local/editor files
 .codex
 .DS_Store
+__pycache__/
+*.pyc
 *.swp
 *.swo

@@ -33,13 +33,13 @@ func main() {
 
 func parseCLI() cliConfig {
 	cfg := cliConfig{}
-	flag.StringVar(&cfg.variant, "variant", "", "variant: local-hashset")
+	flag.StringVar(&cfg.variant, "variant", "", "variant: atomic-bitmap, local-bitmap, or local-hashset")
 	flag.IntVar(&cfg.workers, "workers", 0, "worker count")
 	flag.StringVar(&cfg.file, "file", "", "input file path")
 	flag.Parse()
 
 	if cfg.variant == "" || cfg.workers <= 0 || cfg.file == "" {
-		fmt.Fprintln(os.Stderr, "usage: ipdedup-go --variant local-hashset --workers <N> --file <path>")
+		fmt.Fprintln(os.Stderr, "usage: ipdedup-go --variant atomic-bitmap|local-bitmap|local-hashset --workers <N> --file <path>")
 		os.Exit(2)
 	}
 
@@ -53,10 +53,6 @@ type benchmarkResult struct {
 }
 
 func runBenchmark(cfg cliConfig) (benchmarkResult, error) {
-	if cfg.variant != "local-hashset" {
-		return benchmarkResult{}, fmt.Errorf("variant %q is not implemented yet", cfg.variant)
-	}
-
 	mapped, err := mmapReadOnly(cfg.file)
 	if err != nil {
 		return benchmarkResult{}, err
@@ -64,7 +60,7 @@ func runBenchmark(cfg cliConfig) (benchmarkResult, error) {
 	defer mapped.Close()
 
 	start := time.Now()
-	unique, err := runLocalHashSet(mapped.Bytes(), cfg.workers)
+	unique, err := runVariant(cfg.variant, mapped.Bytes(), cfg.workers)
 	duration := time.Since(start)
 	if err != nil {
 		return benchmarkResult{}, err
@@ -75,6 +71,19 @@ func runBenchmark(cfg cliConfig) (benchmarkResult, error) {
 		unique:    unique,
 		duration:  duration,
 	}, nil
+}
+
+func runVariant(variant string, data []byte, workers int) (int, error) {
+	switch variant {
+	case "atomic-bitmap":
+		return runAtomicBitmap(data, workers)
+	case "local-bitmap":
+		return runLocalBitmap(data, workers)
+	case "local-hashset":
+		return runLocalHashSet(data, workers)
+	default:
+		return 0, fmt.Errorf("unknown variant %q", variant)
+	}
 }
 
 func throughputGBS(fileBytes int64, duration time.Duration) float64 {

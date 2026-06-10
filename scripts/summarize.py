@@ -8,11 +8,13 @@ from pathlib import Path
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Summarize a LineRate benchmark CSV.")
-    parser.add_argument("csv_path", help="benchmark CSV path")
+    parser.add_argument("csv_paths", nargs="+", help="benchmark CSV path(s)")
     parser.add_argument("--markdown", help="optional Markdown summary output path")
     args = parser.parse_args()
 
-    rows = read_rows(Path(args.csv_path))
+    rows = []
+    for csv_path in args.csv_paths:
+        rows.extend(read_rows(Path(csv_path)))
     if not rows:
         raise SystemExit("no benchmark rows found")
 

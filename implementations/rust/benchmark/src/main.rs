@@ -1,5 +1,5 @@
 use ipdedup_rust::util::mmap::MmapFile;
-use ipdedup_rust::variants::local_hashset;
+use ipdedup_rust::variants::{atomic_bitmap, local_bitmap, local_hashset};
 use std::env;
 use std::error::Error;
 use std::fmt;
@@ -52,8 +52,7 @@ fn parse_args() -> Result<Config, Box<dyn Error>> {
             "--file" => file = args.next(),
             "--help" | "-h" => {
                 return Err(Box::new(CliError(
-                    "usage: ipdedup-rust --variant local-hashset --workers <N> --file <path>"
-                        .to_string(),
+                    "usage: ipdedup-rust --variant atomic-bitmap|local-bitmap|local-hashset --workers <N> --file <path>".to_string(),
                 )));
             }
             _ => return Err(Box::new(CliError(format!("unknown argument {arg:?}")))),
@@ -100,16 +99,9 @@ impl BenchmarkResult {
 }
 
 fn run_benchmark(config: Config) -> Result<BenchmarkResult, Box<dyn Error>> {
-    if config.variant != "local-hashset" {
-        return Err(Box::new(CliError(format!(
-            "variant {:?} is not implemented yet",
-            config.variant
-        ))));
-    }
-
     let mapped = MmapFile::open(&config.file)?;
     let started = Instant::now();
-    let unique = local_hashset::run(mapped.as_bytes(), config.workers)?;
+    let unique = run_variant(&config.variant, mapped.as_bytes(), config.workers)?;
     let duration = started.elapsed();
 
     Ok(BenchmarkResult {
@@ -120,6 +112,15 @@ fn run_benchmark(config: Config) -> Result<BenchmarkResult, Box<dyn Error>> {
         unique,
         duration,
     })
+}
+
+fn run_variant(variant: &str, data: &[u8], workers: usize) -> Result<usize, Box<dyn Error>> {
+    match variant {
+        "atomic-bitmap" => Ok(atomic_bitmap::run(data, workers)?),
+        "local-bitmap" => Ok(local_bitmap::run(data, workers)?),
+        "local-hashset" => Ok(local_hashset::run(data, workers)?),
+        _ => Err(Box::new(CliError(format!("unknown variant {variant:?}")))),
+    }
 }
 
 fn throughput_gbs(file_bytes: usize, duration: Duration) -> f64 {
