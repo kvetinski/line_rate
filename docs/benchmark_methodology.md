@@ -69,7 +69,13 @@ This requires `sudo` or root because it writes to `/proc/sys/vm/drop_caches`. Us
 
 ## Matrix Controls
 
-The benchmark script can be configured with environment variables:
+The default benchmark matrix is intentionally safe: both languages, `local-hashset`, and workers `1 2 4 8 16`.
+
+```bash
+make bench-warm BENCH_FILE=./data/ips_1gb.txt BENCH_REPS=3
+```
+
+The benchmark script can still be configured with environment variables:
 
 ```bash
 LANGUAGES="rust go" \
@@ -78,13 +84,29 @@ WORKERS="1 2 4 8 16 24 32" \
 ./scripts/bench_matrix.sh ./data/ips_1gb.txt 3 warm
 ```
 
+The full matrix is also available through Make:
+
+```bash
+make bench-full BENCH_FILE=./data/ips_1gb.txt BENCH_REPS=3
+```
+
+The full matrix is memory-heavy because `local-bitmap` allocates one full IPv4 bitmap per worker plus merge memory.
+
+When bitmap variants are requested, `bench_matrix.sh` prints a memory preflight estimate before running. `atomic-bitmap` uses about 512 MiB. `local-bitmap` uses about `(workers + 1) * 512 MiB` at peak because worker-local bitmaps and the merged bitmap coexist. If the estimate exceeds Linux `MemAvailable`, the script exits before starting the matrix; set `ALLOW_UNSAFE_MEMORY=1` only when you intentionally want to risk swapping or OOM.
+
+The scripts also fail early for common setup mistakes: missing chart CSVs, unsupported cold-cache/perf platforms, missing `perf`, missing `sudo` for cache dropping, and very low output disk space. The dataset generator checks free space before writing large files.
+
 CSV output includes:
 
 ```text
-timestamp,cache_mode,language,variant,workers,run,file_bytes,unique,duration_ms,throughput_gb_s
+timestamp,cache_mode,language,variant,workers,run,status,exit_code,file_bytes,unique,duration_ms,throughput_gb_s,error
 ```
 
+Successful rows use `status=ok`. If one benchmark process fails, the matrix continues and records `status=failed`, the process exit code, and a compact error message. Chart generation and summaries ignore failed rows for throughput calculations; `summarize.py` also reports failed rows in a separate section.
+
 The `cache_mode` column exists so warm and cold runs cannot be mistaken for the same benchmark condition.
+
+Each benchmark run also writes a `*.metadata.txt` sidecar next to the generated CSV. The sidecar records git commit, dirty state, Go/Rust versions, build flags, OS/kernel, CPU model, logical CPU count, memory, input bytes, dataset environment variables when provided, cache mode, variants, workers, repetitions, and estimated bitmap peak memory.
 
 ## Summaries
 

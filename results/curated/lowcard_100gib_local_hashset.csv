@@ -1,0 +1,5 @@
+timestamp,cache_mode,language,variant,workers,run,file_bytes,unique,duration_ms,throughput_gb_s
+2026-06-10T08:26:56Z,preloaded,rust,local-hashset,8,1,107374182401,1100,65594,1.5245
+2026-06-10T08:27:57Z,preloaded,rust,local-hashset,16,1,107374182401,1100,60383,1.6561
+2026-06-10T08:29:16Z,preloaded,go,local-hashset,8,1,107374182401,1100,78772,1.2695
+2026-06-10T08:30:25Z,preloaded,go,local-hashset,16,1,107374182401,1100,69044,1.4483

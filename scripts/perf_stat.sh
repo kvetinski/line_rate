@@ -2,6 +2,12 @@
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+perf_event_list="cycles,instructions,cache-misses,branch-misses,page-faults,context-switches"
+
+die() {
+  echo "error: $*" >&2
+  exit 1
+}
 
 usage() {
   cat >&2 <<'USAGE'
@@ -15,20 +21,19 @@ examples:
 USAGE
 }
 
-if ! command -v perf >/dev/null 2>&1; then
-  perf_available=0
-else
-  perf_available=1
-fi
-
 if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
   usage
   exit 0
 fi
 
-if [[ "$perf_available" == "0" ]]; then
-  echo "perf is not available on PATH" >&2
-  exit 1
+if [[ "$(uname -s)" != "Linux" ]]; then
+  die "perf_stat.sh requires Linux perf_events; current OS is $(uname -s)"
+fi
+
+if ! command -v perf >/dev/null 2>&1; then
+  echo "error: perf is not available on PATH." >&2
+  echo "Install the Linux perf package for this kernel, or skip make perf-stat on this machine." >&2
+  exit 127
 fi
 
 if [[ $# -gt 0 && "$1" == "--" ]]; then
@@ -95,6 +100,10 @@ else
   command_to_run=("$binary" --variant "$variant" --workers "$workers" --file "$input_file")
 fi
 
-exec perf stat -d \
-  -e cycles,instructions,cache-misses,branch-misses,page-faults,context-switches \
-  "${command_to_run[@]}"
+if ! perf stat -e "$perf_event_list" -- true >/dev/null 2>&1; then
+  echo "error: perf is installed but cannot run a basic counter probe." >&2
+  echo "Check perf_event permissions, kernel perf package compatibility, or /proc/sys/kernel/perf_event_paranoid." >&2
+  exit 1
+fi
+
+exec perf stat -d -e "$perf_event_list" "${command_to_run[@]}"

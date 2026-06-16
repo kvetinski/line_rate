@@ -11,9 +11,11 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"syscall"
 )
 
 const bytesPerGB = 1024 * 1024 * 1024
+const diskSafetyMarginBytes = 64 * 1024 * 1024
 
 type generatorConfig struct {
 	Output       string
@@ -70,6 +72,9 @@ func generate(cfg generatorConfig) (generatorStats, error) {
 	}
 
 	if err := ensureParentDir(cfg.Output); err != nil {
+		return generatorStats{}, err
+	}
+	if err := ensureFreeSpace(cfg.Output, uint64(targetBytes)); err != nil {
 		return generatorStats{}, err
 	}
 
@@ -159,6 +164,40 @@ func ensureParentDir(path string) error {
 		return nil
 	}
 	return os.MkdirAll(dir, 0o755)
+}
+
+func ensureFreeSpace(path string, targetBytes uint64) error {
+	dir := filepath.Dir(path)
+	if dir == "" {
+		dir = "."
+	}
+
+	var stat syscall.Statfs_t
+	if err := syscall.Statfs(dir, &stat); err != nil {
+		return fmt.Errorf("check free disk space for %s: %w", dir, err)
+	}
+
+	availableBytes := stat.Bavail * uint64(stat.Bsize)
+	if existing, err := os.Stat(path); err == nil && !existing.IsDir() {
+		availableBytes += uint64(existing.Size())
+	}
+
+	requiredBytes := targetBytes + diskSafetyMarginBytes
+	if availableBytes < requiredBytes {
+		return fmt.Errorf(
+			"not enough free disk space for %s: need %s plus %s safety margin, available %s; reduce --size-gb or choose another --output filesystem",
+			path,
+			formatBytes(targetBytes),
+			formatBytes(diskSafetyMarginBytes),
+			formatBytes(availableBytes),
+		)
+	}
+
+	return nil
+}
+
+func formatBytes(bytes uint64) string {
+	return fmt.Sprintf("%.2f GiB", float64(bytes)/bytesPerGB)
 }
 
 type indexChooser struct {

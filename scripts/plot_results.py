@@ -14,6 +14,14 @@ GO = "#d95f02"
 GRID = "#d9dee7"
 TEXT = "#1f2937"
 MUTED = "#64748b"
+REQUIRED_COLUMNS = {
+    "language",
+    "variant",
+    "workers",
+    "duration_ms",
+    "throughput_gb_s",
+    "unique",
+}
 
 
 @dataclass(frozen=True)
@@ -52,13 +60,13 @@ def main() -> None:
     parser.add_argument("--out-dir", default="results/charts", help="directory for generated SVG charts")
     args = parser.parse_args()
 
-    datasets = parse_datasets(args.dataset)
+    datasets = parse_datasets(args.dataset, "--dataset")
     points = []
     for dataset in datasets:
         points.extend(read_points(dataset, variant_filter="local-hashset"))
 
     if not points:
-        raise SystemExit("no benchmark rows found")
+        raise SystemExit("no local-hashset benchmark rows found in --dataset CSV input(s)")
 
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -71,7 +79,7 @@ def main() -> None:
 
     if args.variant_dataset:
         variant_points = []
-        for dataset in parse_datasets(args.variant_dataset):
+        for dataset in parse_datasets(args.variant_dataset, "--variant-dataset"):
             variant_points.extend(read_points(dataset, variant_filter=None))
         if variant_points:
             variant_svg = render_variant_best_throughput(variant_points)
@@ -80,36 +88,70 @@ def main() -> None:
             )
 
 
-def parse_datasets(values: list[str]) -> list[DatasetInput]:
+def parse_datasets(values: list[str], option_name: str) -> list[DatasetInput]:
     datasets = []
     for value in values:
         if "=" not in value:
-            raise SystemExit(f"--dataset must be LABEL=CSV: {value}")
+            raise SystemExit(f"{option_name} must be LABEL=CSV: {value}")
         label, path = value.split("=", 1)
         if not label or not path:
-            raise SystemExit(f"--dataset must be LABEL=CSV: {value}")
+            raise SystemExit(f"{option_name} must be LABEL=CSV: {value}")
         datasets.append(DatasetInput(label=label, path=Path(path)))
     return datasets
 
 
 def read_points(dataset: DatasetInput, variant_filter: str | None) -> list[Point]:
     points = []
+    require_csv(dataset.path)
     with dataset.path.open(newline="", encoding="utf-8") as f:
-        for row in csv.DictReader(f):
+        reader = csv.DictReader(f)
+        validate_header(dataset.path, reader.fieldnames)
+        for row_number, row in enumerate(reader, start=2):
+            if row_status(row) != "ok":
+                continue
             if variant_filter is not None and row.get("variant") != variant_filter:
                 continue
-            points.append(
-                Point(
-                    dataset=dataset.label,
-                    language=row["language"],
-                    variant=row["variant"],
-                    workers=int(row["workers"]),
-                    duration_ms=int(row["duration_ms"]),
-                    throughput=float(row["throughput_gb_s"]),
-                    unique=int(row["unique"]),
+            try:
+                points.append(
+                    Point(
+                        dataset=dataset.label,
+                        language=row["language"],
+                        variant=row["variant"],
+                        workers=int(row["workers"]),
+                        duration_ms=int(row["duration_ms"]),
+                        throughput=float(row["throughput_gb_s"]),
+                        unique=int(row["unique"]),
+                    )
                 )
-            )
+            except ValueError as exc:
+                raise SystemExit(
+                    f"invalid numeric value in {dataset.path} row {row_number}: {exc}"
+                ) from exc
     return points
+
+
+def require_csv(path: Path) -> None:
+    if not path.exists():
+        raise SystemExit(
+            f"missing benchmark CSV: {path}\n"
+            "Run make charts from the repository root or override RESULT_*_CSV to an existing file."
+        )
+    if not path.is_file():
+        raise SystemExit(f"benchmark CSV path is not a file: {path}")
+
+
+def validate_header(path: Path, fieldnames: list[str] | None) -> None:
+    if fieldnames is None:
+        raise SystemExit(f"benchmark CSV is empty or missing a header row: {path}")
+    missing = sorted(REQUIRED_COLUMNS.difference(fieldnames))
+    if missing:
+        raise SystemExit(
+            f"benchmark CSV {path} is missing required column(s): {', '.join(missing)}"
+        )
+
+
+def row_status(row: dict[str, str]) -> str:
+    return row.get("status") or "ok"
 
 
 def best_by_dataset_language(points: list[Point]) -> dict[tuple[str, str], Point]:

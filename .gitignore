@@ -7,6 +7,7 @@ target/
 # Generated datasets and benchmark outputs
 data/
 results/*.csv
+results/*.metadata.txt
 
 # Local/editor files
 .codex
@@ -15,3 +16,4 @@ __pycache__/
 *.pyc
 *.swp
 *.swo
+*.local.*

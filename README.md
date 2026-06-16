@@ -6,9 +6,17 @@ LineRate is a tutorial-first systems performance lab for one simple problem:
 
 The project walks from naive line reading to mmap, zero-allocation parsing, atomics, thread-local state, and low-cardinality data structures in both Go and Rust. The point is not "Rust vs Go." The point is learning how memory layout, synchronization, parsing, and data shape change throughput.
 
+## Main Finding
+
+For huge files with low uniqueness, the fastest design is not the biggest bitmap. It is a small thread-local hash set.
+
+In the tracked 100 GiB preloaded run with 1100 unique IPs, `local-hashset` reached 1.6561 GiB/s in Rust and 1.4483 GiB/s in Go on this machine. The important lesson is the shape of the data: when almost every line repeats one of a small set of IPs, cache-resident worker-local sets avoid the cost of allocating, zeroing, merging, and scanning full IPv4 bitmaps.
+
+The high-cardinality chart shows the other side of the tradeoff: when uniqueness rises, bitmap variants become competitive because their fixed address-space representation starts to pay for itself.
+
 ## Current Results
 
-These charts come from the checked-in benchmark summaries in `results/`.
+These charts are generated from tracked curated CSVs in `results/curated/`, so they can be regenerated from a fresh clone with `make charts`.
 
 ![Best local-hashset throughput](results/charts/local_hashset_best_throughput.svg)
 
@@ -16,7 +24,7 @@ These charts come from the checked-in benchmark summaries in `results/`.
 
 ![High-cardinality variant comparison](results/charts/highcard_variant_best_throughput.svg)
 
-See [results/README.md](results/README.md) for datasets, constraints, and CSV provenance.
+See [results/README.md](results/README.md) for datasets, constraints, caveats, and CSV provenance.
 
 ## Lessons
 
@@ -56,7 +64,7 @@ implementations/
 
 ## Quick Start
 
-Generate a tiny dataset and run every lesson implementation:
+Generate a tiny dataset and smoke-test every lesson implementation:
 
 ```bash
 make test-steps
@@ -68,7 +76,7 @@ Generate a 1 GiB dataset:
 make gen-small
 ```
 
-Run all tutorial steps on that dataset:
+Run all tutorial steps on that dataset, including the memory-heavy bitmap steps:
 
 ```bash
 make run-steps DATA_FILE=./data/ips_1gb.txt
@@ -80,11 +88,13 @@ Build the final benchmark binaries:
 make build
 ```
 
-Run the optimized benchmark matrix:
+Run the safe optimized benchmark matrix:
 
 ```bash
 make bench-warm BENCH_FILE=./data/ips_1gb.txt BENCH_REPS=3
 ```
+
+The default benchmark matrix uses `local-hashset` and conservative worker counts. Use `make bench-full` only when you intentionally want the memory-heavy bitmap variants too.
 
 ## Final Benchmark CLI
 
