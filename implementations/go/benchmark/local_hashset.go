@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"sync"
+	"time"
 )
 
 type localHashSetError struct {
@@ -13,18 +14,19 @@ func (e localHashSetError) Error() string {
 	return fmt.Sprintf("invalid IPv4 line at byte offset %d", e.byteOffset)
 }
 
-func runLocalHashSet(data []byte, workers int) (int, error) {
+func runLocalHashSet(data []byte, workers int) (variantResult, error) {
 	if workers <= 0 {
-		return 0, fmt.Errorf("workers must be greater than zero")
+		return variantResult{}, fmt.Errorf("workers must be greater than zero")
 	}
 	if len(data) == 0 {
-		return 0, nil
+		return variantResult{}, nil
 	}
 
 	ranges := splitChunks(data, workers)
 	localSets := make([]map[uint32]struct{}, len(ranges))
 	errs := make(chan error, len(ranges))
 
+	collectStarted := time.Now()
 	var wg sync.WaitGroup
 	for i, r := range ranges {
 		i, r := i, r
@@ -45,9 +47,11 @@ func runLocalHashSet(data []byte, workers int) (int, error) {
 	close(errs)
 
 	if err := <-errs; err != nil {
-		return 0, err
+		return variantResult{}, err
 	}
+	parseCollectDuration := time.Since(collectStarted)
 
+	mergeStarted := time.Now()
 	merged := make(map[uint32]struct{})
 	for _, local := range localSets {
 		for ip := range local {
@@ -55,7 +59,11 @@ func runLocalHashSet(data []byte, workers int) (int, error) {
 		}
 	}
 
-	return len(merged), nil
+	return variantResult{
+		unique:               len(merged),
+		parseCollectDuration: parseCollectDuration,
+		mergeCountDuration:   time.Since(mergeStarted),
+	}, nil
 }
 
 func collectChunk(data []byte, start, end int) (map[uint32]struct{}, error) {

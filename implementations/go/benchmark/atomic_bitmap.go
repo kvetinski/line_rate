@@ -4,27 +4,29 @@ import (
 	"fmt"
 	"sync"
 	"sync/atomic"
+	"time"
 )
 
-func runAtomicBitmap(data []byte, workers int) (int, error) {
+func runAtomicBitmap(data []byte, workers int) (variantResult, error) {
 	return runAtomicBitmapWithWordCount(data, workers, ipv4BitmapWords)
 }
 
-func runAtomicBitmapWithWordCount(data []byte, workers, wordCount int) (int, error) {
+func runAtomicBitmapWithWordCount(data []byte, workers, wordCount int) (variantResult, error) {
 	if workers <= 0 {
-		return 0, fmt.Errorf("workers must be greater than zero")
+		return variantResult{}, fmt.Errorf("workers must be greater than zero")
 	}
 	if wordCount <= 0 {
-		return 0, fmt.Errorf("bitmap word count must be greater than zero")
+		return variantResult{}, fmt.Errorf("bitmap word count must be greater than zero")
 	}
 	if len(data) == 0 {
-		return 0, nil
+		return variantResult{}, nil
 	}
 
 	bitmap := make([]uint64, wordCount)
 	ranges := splitChunks(data, workers)
 	errs := make(chan error, len(ranges))
 
+	collectStarted := time.Now()
 	var wg sync.WaitGroup
 	for _, r := range ranges {
 		r := r
@@ -42,10 +44,17 @@ func runAtomicBitmapWithWordCount(data []byte, workers, wordCount int) (int, err
 	close(errs)
 
 	if err := <-errs; err != nil {
-		return 0, err
+		return variantResult{}, err
 	}
+	parseCollectDuration := time.Since(collectStarted)
 
-	return countBitmapBits(bitmap), nil
+	countStarted := time.Now()
+	unique := countBitmapBits(bitmap)
+	return variantResult{
+		unique:               unique,
+		parseCollectDuration: parseCollectDuration,
+		mergeCountDuration:   time.Since(countStarted),
+	}, nil
 }
 
 func collectAtomicBitmapChunk(data []byte, start, end int, bitmap []uint64) error {

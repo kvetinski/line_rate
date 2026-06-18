@@ -1,0 +1,11 @@
+name	input	ok	want_hex
+crlf	192.168.1.1\r\n	true	c0a80101
+final_no_newline	10.0.0.5	true	0a000005
+blank_line		false	00000000
+leading_space	 1.2.3.4	false	00000000
+trailing_space	1.2.3.4 	false	00000000
+leading_zeros	001.002.003.004	true	01020304
+invalid_octet	1.2.3.256	false	00000000
+too_few_octets	1.2.3	false	00000000
+too_many_octets	1.2.3.4.5	false	00000000
+empty_octet	1.2..4	false	00000000

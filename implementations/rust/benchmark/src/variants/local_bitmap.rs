@@ -1,8 +1,10 @@
 use crate::parser::parse_ipv4;
 use crate::util::chunk::split_chunks;
 use crate::variants::bitmap::{bit_position, count_bits, BitmapError, IPV4_BITMAP_WORDS};
+use crate::variants::result::VariantResult;
+use std::time::Instant;
 
-pub fn run(data: &[u8], workers: usize) -> Result<usize, BitmapError> {
+pub fn run(data: &[u8], workers: usize) -> Result<VariantResult, BitmapError> {
     run_with_word_count(data, workers, IPV4_BITMAP_WORDS)
 }
 
@@ -10,7 +12,7 @@ fn run_with_word_count(
     data: &[u8],
     workers: usize,
     word_count: usize,
-) -> Result<usize, BitmapError> {
+) -> Result<VariantResult, BitmapError> {
     if workers == 0 {
         return Err(BitmapError::InvalidWorkerCount);
     }
@@ -18,12 +20,13 @@ fn run_with_word_count(
         return Err(BitmapError::InvalidBitmapWordCount);
     }
     if data.is_empty() {
-        return Ok(0);
+        return Ok(VariantResult::empty());
     }
 
     let ranges = split_chunks(data, workers);
     let mut local_bitmaps = Vec::with_capacity(ranges.len());
 
+    let collect_started = Instant::now();
     std::thread::scope(|scope| {
         let mut handles = Vec::with_capacity(ranges.len());
 
@@ -37,7 +40,9 @@ fn run_with_word_count(
 
         Ok::<(), BitmapError>(())
     })?;
+    let parse_collect_duration = collect_started.elapsed();
 
+    let merge_started = Instant::now();
     let mut merged = vec![0u64; word_count];
     for bitmap in local_bitmaps {
         for (idx, word) in bitmap.into_iter().enumerate() {
@@ -45,7 +50,12 @@ fn run_with_word_count(
         }
     }
 
-    Ok(count_bits(&merged))
+    let unique = count_bits(&merged);
+    Ok(VariantResult {
+        unique,
+        parse_collect_duration,
+        merge_count_duration: merge_started.elapsed(),
+    })
 }
 
 fn collect_chunk(
@@ -85,18 +95,27 @@ mod tests {
     use super::run_with_word_count;
     use crate::variants::bitmap::BitmapError;
 
+    fn unique(
+        result: Result<crate::variants::result::VariantResult, BitmapError>,
+    ) -> Result<usize, BitmapError> {
+        result.map(|value| value.unique)
+    }
+
     #[test]
     fn counts_unique_ipv4_values() {
         let data = b"0.0.0.1\n0.0.0.2\n0.0.0.1\n0.0.0.63\n0.0.0.64\n";
 
-        assert_eq!(run_with_word_count(data, 1, 2), Ok(4));
-        assert_eq!(run_with_word_count(data, 2, 2), Ok(4));
-        assert_eq!(run_with_word_count(data, 16, 2), Ok(4));
+        assert_eq!(unique(run_with_word_count(data, 1, 2)), Ok(4));
+        assert_eq!(unique(run_with_word_count(data, 2, 2)), Ok(4));
+        assert_eq!(unique(run_with_word_count(data, 16, 2)), Ok(4));
     }
 
     #[test]
     fn handles_final_line_without_newline() {
-        assert_eq!(run_with_word_count(b"0.0.0.1\n0.0.0.2", 4, 1), Ok(2));
+        assert_eq!(
+            unique(run_with_word_count(b"0.0.0.1\n0.0.0.2", 4, 1)),
+            Ok(2)
+        );
     }
 
     #[test]
@@ -121,6 +140,6 @@ mod tests {
 
     #[test]
     fn empty_input_has_zero_unique_values() {
-        assert_eq!(run_with_word_count(b"", 8, 1), Ok(0));
+        assert_eq!(unique(run_with_word_count(b"", 8, 1)), Ok(0));
     }
 }

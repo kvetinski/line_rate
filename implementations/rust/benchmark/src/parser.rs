@@ -62,6 +62,7 @@ fn trim_line_end(mut line: &[u8]) -> &[u8] {
 #[cfg(test)]
 mod tests {
     use super::parse_ipv4;
+    use std::fs;
 
     #[test]
     fn parses_valid_ipv4() {
@@ -82,5 +83,68 @@ mod tests {
         ] {
             assert_eq!(parse_ipv4(line), None, "line={line:?}");
         }
+    }
+
+    #[test]
+    fn golden_parser_cases() {
+        let cases = read_golden_parser_cases();
+
+        for case in cases {
+            let got = parse_ipv4(case.input.as_bytes());
+            assert_eq!(got.is_some(), case.ok, "case={}", case.name);
+            if case.ok {
+                assert_eq!(got, Some(case.want), "case={}", case.name);
+            }
+        }
+    }
+
+    struct GoldenParserCase {
+        name: String,
+        input: String,
+        ok: bool,
+        want: u32,
+    }
+
+    fn read_golden_parser_cases() -> Vec<GoldenParserCase> {
+        let data = fs::read_to_string("../../../tests/parser_golden.tsv")
+            .expect("read golden parser cases");
+        let mut cases = Vec::new();
+
+        for (index, line) in data.lines().enumerate().skip(1) {
+            let fields = line.split('\t').collect::<Vec<_>>();
+            assert_eq!(fields.len(), 4, "line {} field count", index + 1);
+
+            cases.push(GoldenParserCase {
+                name: fields[0].to_string(),
+                input: unescape_golden_input(fields[1], index + 1),
+                ok: fields[2].parse::<bool>().expect("parse ok field"),
+                want: u32::from_str_radix(fields[3], 16).expect("parse want_hex"),
+            });
+        }
+
+        assert!(!cases.is_empty(), "golden parser cases file has no cases");
+        cases
+    }
+
+    fn unescape_golden_input(value: &str, line_no: usize) -> String {
+        let mut result = String::new();
+        let mut chars = value.chars();
+
+        while let Some(ch) = chars.next() {
+            if ch != '\\' {
+                result.push(ch);
+                continue;
+            }
+
+            match chars.next() {
+                Some('r') => result.push('\r'),
+                Some('n') => result.push('\n'),
+                Some('\\') => result.push('\\'),
+                Some(other) => panic!("line {line_no} has unsupported escape \\{other}"),
+                None => panic!("line {line_no} has trailing escape"),
+            }
+        }
+
+        result
     }
 }

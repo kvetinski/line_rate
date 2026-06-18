@@ -51,8 +51,15 @@ Chunking guarantees:
 - ranges are contiguous
 - no line is skipped
 - no line is processed by two workers
+- worker starts align to the first full line in the range
+- worker ends stop after a full line
+- final lines without trailing newlines are handled
+- empty files return zero unique values
+- invalid line behavior is consistent across Go and Rust
 
 This lets each variant share the same parsing and chunking semantics.
+
+Boundary bugs are the highest-risk correctness class in mmap parallel scanning. The chunk tests cover empty input, many workers, boundary movement, and no skipped or duplicated bytes.
 
 ## Variants
 
@@ -64,16 +71,12 @@ This lets each variant share the same parsing and chunking semantics.
 
 ## Correctness
 
-All variants are exact deduplication strategies. For the same valid input file, they should return the same unique count as the validator tool.
+All variants are exact deduplication strategies. For the same valid input file, every variant returns the same unique count as the validator tool.
 
 The validator is intentionally simple and separate from the benchmark binaries. It uses a Go map and exists as the reference result, not as a performance target.
 
 Recommended correctness loop:
 
 ```bash
-make gen-tiny
-make validate-data DATA_FILE=./data/ips_tiny.txt
-make build
-./bin/ipdedup-rust --variant local-hashset --workers 2 --file ./data/ips_tiny.txt
-./bin/ipdedup-go --variant local-hashset --workers 2 --file ./data/ips_tiny.txt
+make run DATASET_GB=0.000001 APPROACH=step-07-local-hashset WORKERS=2
 ```

@@ -219,8 +219,8 @@ def render_best_throughput(points: list[Point]) -> str:
                     rx=5,
                 )
             )
-            parts.append(text(f"{point.throughput:.2f}", x, y - 8, 14, "middle", TEXT, bold=True))
-            parts.append(text(f"{point.workers}w", x, margin_top + plot_height + 25, 13, "middle", MUTED))
+            parts.append(bar_value_label(f"{point.throughput:.2f}", x, y, bar_height))
+            parts.append(text(str(point.workers), x, margin_top + plot_height + 25, 13, "middle", MUTED))
 
         parts.append(text(dataset, center, margin_top + plot_height + 52, 17, "middle", TEXT, bold=True))
 
@@ -236,13 +236,13 @@ def render_worker_scaling(points: list[Point]) -> str:
     max_value = max(point.throughput for point in by_key.values())
 
     width = 1080
-    panel_height = 360
-    height = 120 + panel_height * len(datasets)
+    panel_height = 390
+    panel_gap = 32
+    height = 106 + panel_height * len(datasets) + panel_gap * max(0, len(datasets) - 1) + 40
     margin_left = 82
     margin_right = 42
     margin_top = 106
-    margin_bottom = 72
-    panel_gap = 32
+    margin_bottom = 78
     plot_width = width - margin_left - margin_right
     plot_height = panel_height - margin_bottom
     scale_max = nice_ceiling(max_value)
@@ -254,28 +254,37 @@ def render_worker_scaling(points: list[Point]) -> str:
 
     colors = {"rust": RUST, "go": GO}
     languages = ["rust", "go"]
+    group_width = plot_width / len(workers)
+    bar_gap = 7
+    bar_width = min(38, group_width * 0.24)
 
     for dataset_index, dataset in enumerate(datasets):
         top = margin_top + dataset_index * (panel_height + panel_gap)
         parts.append(text(dataset, margin_left, top - 24, 18, "start", TEXT, bold=True))
         parts.extend(y_axis(margin_left, top, plot_width, plot_height, scale_max))
-        parts.extend(x_axis(margin_left, top, plot_width, plot_height, workers))
 
-        for language in languages:
-            line_points = []
-            for worker in workers:
+        for worker_index, worker in enumerate(workers):
+            center = margin_left + group_width * worker_index + group_width / 2
+            parts.append(line(center, top + plot_height, center, top + plot_height + 6, "#94a3b8", width=1))
+            parts.append(text(str(worker), center, top + plot_height + 24, 12, "middle", MUTED))
+            for lang_index, language in enumerate(languages):
                 point = by_key.get((dataset, language, worker))
                 if point is None:
                     continue
-                x = x_for_worker(worker, workers, margin_left, plot_width)
-                y = top + plot_height - (plot_height * point.throughput / scale_max)
-                line_points.append((x, y, point))
-
-            if len(line_points) >= 2:
-                parts.append(polyline([(x, y) for x, y, _ in line_points], colors[language]))
-            for x, y, point in line_points:
-                parts.append(circle(x, y, 4.5, colors[language]))
-                parts.append(text(f"{point.throughput:.2f}", x, y - 10, 12, "middle", TEXT))
+                x = center + (lang_index - 0.5) * (bar_width + bar_gap)
+                bar_height = plot_height * point.throughput / scale_max
+                y = top + plot_height - bar_height
+                parts.append(
+                    rect(
+                        x - bar_width / 2,
+                        y,
+                        bar_width,
+                        bar_height,
+                        colors[language],
+                        rx=4,
+                    )
+                )
+                parts.append(bar_value_label(f"{point.throughput:.2f}", x, y, bar_height, size=10))
 
     parts.append(axis_label("Workers", width / 2, height - 20))
     parts.append(axis_label("Throughput, GiB/s", 20, margin_top + (height - margin_top) / 2, rotate=-90))
@@ -332,8 +341,8 @@ def render_variant_best_throughput(points: list[Point]) -> str:
                         rx=5,
                     )
                 )
-                parts.append(text(f"{point.throughput:.2f}", x, y - 8, 12, "middle", TEXT))
-                parts.append(text(f"{point.workers}w", x, margin_top + plot_height + 22, 11, "middle", MUTED))
+                parts.append(bar_value_label(f"{point.throughput:.2f}", x, y, bar_height, size=10))
+                parts.append(text(str(point.workers), x, margin_top + plot_height + 22, 11, "middle", MUTED))
             parts.append(
                 text(
                     variant.replace("-", " "),
@@ -394,13 +403,6 @@ def nice_ceiling(value: float) -> float:
     return ((int(value) // 5) + 1) * 5
 
 
-def x_for_worker(worker: int, workers: list[int], left: float, width: float) -> float:
-    if len(workers) == 1:
-        return left + width / 2
-    idx = workers.index(worker)
-    return left + width * idx / (len(workers) - 1)
-
-
 def svg_header(width: int, height: int) -> list[str]:
     return [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img">',
@@ -442,20 +444,21 @@ def y_axis(left: float, top: float, width: float, height: float, scale_max: floa
     return parts
 
 
-def x_axis(left: float, top: float, width: float, height: float, workers: list[int]) -> list[str]:
-    parts = []
-    for worker in workers:
-        x = x_for_worker(worker, workers, left, width)
-        parts.append(line(x, top + height, x, top + height + 6, "#94a3b8", width=1))
-        parts.append(text(str(worker), x, top + height + 24, 12, "middle", MUTED))
-    return parts
-
-
 def text(value: str, x: float, y: float, size: int, anchor: str, color: str, bold: bool = False) -> str:
     weight = "700" if bold else "400"
     return (
         f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size}" font-weight="{weight}" '
         f'text-anchor="{anchor}" fill="{color}">{escape(value)}</text>'
+    )
+
+
+def bar_value_label(value: str, x: float, y: float, bar_height: float, size: int = 11) -> str:
+    label_y = y + bar_height / 2
+    color = "#ffffff" if bar_height >= 24 else TEXT
+    return (
+        f'<text x="{x:.1f}" y="{label_y:.1f}" font-size="{size}" font-weight="700" '
+        f'text-anchor="middle" dominant-baseline="middle" fill="{color}" '
+        f'transform="rotate(-90 {x:.1f} {label_y:.1f})">{escape(value)}</text>'
     )
 
 
@@ -479,15 +482,6 @@ def line(x1: float, y1: float, x2: float, y2: float, stroke: str, width: float =
         f'<line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}" '
         f'stroke="{stroke}" stroke-width="{width}"/>'
     )
-
-
-def polyline(points: list[tuple[float, float]], stroke: str) -> str:
-    value = " ".join(f"{x:.1f},{y:.1f}" for x, y in points)
-    return f'<polyline points="{value}" fill="none" stroke="{stroke}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>'
-
-
-def circle(x: float, y: float, radius: float, fill: str) -> str:
-    return f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{radius:.1f}" fill="{fill}" stroke="#ffffff" stroke-width="2"/>'
 
 
 if __name__ == "__main__":

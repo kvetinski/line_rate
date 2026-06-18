@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -73,6 +74,93 @@ func TestGenerateSkewed(t *testing.T) {
 	}
 	if stats.WrittenBytes < stats.TargetBytes {
 		t.Fatalf("written bytes %d < target bytes %d", stats.WrittenBytes, stats.TargetBytes)
+	}
+}
+
+func TestGenerateWritesEveryRequestedUniqueIP(t *testing.T) {
+	dir := t.TempDir()
+	cfg := generatorConfig{
+		Output:       filepath.Join(dir, "exact.txt"),
+		SizeGB:       float64(4096) / bytesPerGB,
+		Unique:       17,
+		Seed:         123,
+		Distribution: "uniform",
+	}
+
+	stats, err := generate(cfg)
+	if err != nil {
+		t.Fatalf("generate: %v", err)
+	}
+	if stats.ActualUnique != cfg.Unique {
+		t.Fatalf("actual unique = %d, want %d", stats.ActualUnique, cfg.Unique)
+	}
+
+	data, err := os.ReadFile(cfg.Output)
+	if err != nil {
+		t.Fatalf("read output: %v", err)
+	}
+	lines := strings.Fields(string(data))
+	unique := map[string]struct{}{}
+	for _, line := range lines {
+		unique[line] = struct{}{}
+	}
+	if len(unique) != cfg.Unique {
+		t.Fatalf("file unique count = %d, want %d", len(unique), cfg.Unique)
+	}
+}
+
+func TestGenerateRejectsTargetTooSmallForUniqueSet(t *testing.T) {
+	dir := t.TempDir()
+	cfg := generatorConfig{
+		Output:       filepath.Join(dir, "too-small.txt"),
+		SizeGB:       float64(1) / bytesPerGB,
+		Unique:       2,
+		Seed:         42,
+		Distribution: "uniform",
+	}
+
+	if _, err := generate(cfg); err == nil {
+		t.Fatal("generate succeeded, want target-too-small error")
+	}
+	if _, err := os.Stat(cfg.Output); !os.IsNotExist(err) {
+		t.Fatalf("output file exists after rejected config: err=%v", err)
+	}
+}
+
+func TestGenerateWritesMetadataSidecar(t *testing.T) {
+	dir := t.TempDir()
+	cfg := generatorConfig{
+		Output:       filepath.Join(dir, "with-metadata.txt"),
+		SizeGB:       float64(1024) / bytesPerGB,
+		Unique:       8,
+		Seed:         7,
+		Distribution: "uniform",
+	}
+
+	stats, err := generate(cfg)
+	if err != nil {
+		t.Fatalf("generate: %v", err)
+	}
+	if stats.MetadataPath != metadataPath(cfg.Output) {
+		t.Fatalf("metadata path = %q, want %q", stats.MetadataPath, metadataPath(cfg.Output))
+	}
+
+	metadata, err := os.ReadFile(stats.MetadataPath)
+	if err != nil {
+		t.Fatalf("read metadata: %v", err)
+	}
+	text := string(metadata)
+	for _, want := range []string{
+		"output=" + cfg.Output,
+		"requested_unique=8",
+		"actual_unique=8",
+		"seed=7",
+		"distribution=uniform",
+		"status=ok",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("metadata missing %q:\n%s", want, text)
+		}
 	}
 }
 

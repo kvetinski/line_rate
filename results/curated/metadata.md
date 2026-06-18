@@ -31,4 +31,4 @@ New benchmark runs also include `estimated_bitmap_peak_bytes` in the metadata si
 | `lowcard_100gib_local_hashset.csv` | `data/ips_100gb.txt` | 1100 | 42 | uniform | preloaded |
 | `highcard_1gib_variants.csv` | `data/ips_1gb_highcard.txt` | 1000000 | 42 | uniform | warm |
 
-The 100 GiB dataset is marked `preloaded` because it was larger than available RAM and should not be interpreted as fully resident in page cache.
+The 100 GiB dataset is marked `preloaded` because it was larger than available RAM and was not fully resident in page cache.

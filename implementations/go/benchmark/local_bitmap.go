@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math/bits"
 	"sync"
+	"time"
 )
 
 const ipv4BitmapWords = 1 << 26
@@ -16,25 +17,26 @@ func (e bitmapVariantError) Error() string {
 	return fmt.Sprintf("invalid IPv4 line at byte offset %d", e.byteOffset)
 }
 
-func runLocalBitmap(data []byte, workers int) (int, error) {
+func runLocalBitmap(data []byte, workers int) (variantResult, error) {
 	return runLocalBitmapWithWordCount(data, workers, ipv4BitmapWords)
 }
 
-func runLocalBitmapWithWordCount(data []byte, workers, wordCount int) (int, error) {
+func runLocalBitmapWithWordCount(data []byte, workers, wordCount int) (variantResult, error) {
 	if workers <= 0 {
-		return 0, fmt.Errorf("workers must be greater than zero")
+		return variantResult{}, fmt.Errorf("workers must be greater than zero")
 	}
 	if wordCount <= 0 {
-		return 0, fmt.Errorf("bitmap word count must be greater than zero")
+		return variantResult{}, fmt.Errorf("bitmap word count must be greater than zero")
 	}
 	if len(data) == 0 {
-		return 0, nil
+		return variantResult{}, nil
 	}
 
 	ranges := splitChunks(data, workers)
 	localBitmaps := make([][]uint64, len(ranges))
 	errs := make(chan error, len(ranges))
 
+	collectStarted := time.Now()
 	var wg sync.WaitGroup
 	for i, r := range ranges {
 		i, r := i, r
@@ -55,9 +57,11 @@ func runLocalBitmapWithWordCount(data []byte, workers, wordCount int) (int, erro
 	close(errs)
 
 	if err := <-errs; err != nil {
-		return 0, err
+		return variantResult{}, err
 	}
+	parseCollectDuration := time.Since(collectStarted)
 
+	mergeStarted := time.Now()
 	merged := make([]uint64, wordCount)
 	for _, bitmap := range localBitmaps {
 		for i, word := range bitmap {
@@ -65,7 +69,12 @@ func runLocalBitmapWithWordCount(data []byte, workers, wordCount int) (int, erro
 		}
 	}
 
-	return countBitmapBits(merged), nil
+	unique := countBitmapBits(merged)
+	return variantResult{
+		unique:               unique,
+		parseCollectDuration: parseCollectDuration,
+		mergeCountDuration:   time.Since(mergeStarted),
+	}, nil
 }
 
 func collectLocalBitmapChunk(data []byte, start, end int, bitmap []uint64) error {

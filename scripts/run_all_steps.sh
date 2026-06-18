@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# -lt 1 || $# -gt 2 ]]; then
-  echo "usage: $0 <file> [workers]" >&2
+if [[ $# -lt 1 || $# -gt 3 ]]; then
+  echo "usage: $0 <file> [workers] [step]" >&2
   echo "env: RUN_BITMAP_STEPS=0 skips full-size bitmap tutorial steps" >&2
   echo "env: RUN_STEPS_FORMAT=table prints a compact summary table" >&2
+  echo "env: RUN_STEPS_FORMAT=csv prints machine-readable rows" >&2
   exit 2
 fi
 
@@ -13,6 +14,7 @@ export GOCACHE="${GOCACHE:-$repo_root/.cache/go-build}"
 input_arg="$1"
 input_file="$input_arg"
 workers="${2:-1}"
+step_filter="${3:-}"
 run_bitmap_steps="${RUN_BITMAP_STEPS:-1}"
 run_steps_format="${RUN_STEPS_FORMAT:-raw}"
 display_file="$input_file"
@@ -32,9 +34,9 @@ case "$input_file" in
 esac
 
 case "$run_steps_format" in
-  raw|table) ;;
+  raw|table|csv) ;;
   *)
-    echo "RUN_STEPS_FORMAT must be raw or table: $run_steps_format" >&2
+    echo "RUN_STEPS_FORMAT must be raw, table, or csv: $run_steps_format" >&2
     exit 2
     ;;
 esac
@@ -48,6 +50,22 @@ steps=(
   step06-local-bitmap
   step07-local-hashset
 )
+
+if [[ -n "$step_filter" ]]; then
+  step_found=0
+  for step in "${steps[@]}"; do
+    if [[ "$step" == "$step_filter" ]]; then
+      step_found=1
+      break
+    fi
+  done
+  if (( step_found == 0 )); then
+    echo "unknown tutorial step: $step_filter" >&2
+    echo "valid steps: ${steps[*]}" >&2
+    exit 2
+  fi
+  steps=("$step_filter")
+fi
 
 field_value() {
   local output="$1"
@@ -100,6 +118,43 @@ print_table_row() {
     "$language" "$step" "$status" "$unique" "$duration_ms" "$throughput"
 }
 
+csv_escape() {
+  local value="$1"
+  value="${value//$'\r'/ }"
+  value="${value//$'\n'/ }"
+  value="${value//\"/\"\"}"
+  printf '"%s"' "$value"
+}
+
+print_csv_row() {
+  local language="$1"
+  local step="$2"
+  local status="$3"
+  local unique="$4"
+  local duration_ms="$5"
+  local throughput="$6"
+  local error="$7"
+
+  csv_escape "$(date -u +%Y-%m-%dT%H:%M:%SZ)"; printf ','
+  csv_escape "step"; printf ','
+  csv_escape "$language"; printf ','
+  csv_escape "$step"; printf ','
+  csv_escape "$workers"; printf ','
+  csv_escape "1"; printf ','
+  csv_escape "$status"; printf ','
+  csv_escape "0"; printf ','
+  csv_escape "$(stat -c%s "$input_file" 2>/dev/null || wc -c < "$input_file")"; printf ','
+  csv_escape "$unique"; printf ','
+  csv_escape "$duration_ms"; printf ','
+  csv_escape ""; printf ','
+  csv_escape ""; printf ','
+  csv_escape "$throughput"; printf ','
+  csv_escape ""; printf ','
+  csv_escape ""; printf ','
+  csv_escape ""; printf ','
+  csv_escape "$error"; printf '\n'
+}
+
 passed=0
 skipped=0
 failed=0
@@ -110,6 +165,8 @@ if [[ "$run_steps_format" == "table" ]]; then
   echo
   print_table_row "Lang" "Step" "Status" "Unique" "ms" "GiB/s"
   print_table_row "-----" "-------------------------" "-------" "-------" "--------" "----------"
+elif [[ "$run_steps_format" == "csv" ]]; then
+  echo "timestamp,cache_mode,language,variant,workers,run,status,exit_code,file_bytes,unique,duration_ms,parse_collect_ms,merge_count_ms,throughput_gb_s,peak_rss_kib,minor_page_faults,major_page_faults,error"
 fi
 
 for language in rust go; do
@@ -123,6 +180,8 @@ for language in rust go; do
       skipped=$((skipped + 1))
       if [[ "$run_steps_format" == "table" ]]; then
         print_table_row "$language" "$step" "skipped" "-" "-" "-"
+      elif [[ "$run_steps_format" == "csv" ]]; then
+        print_csv_row "$language" "$step" "skipped" "" "" "" "RUN_BITMAP_STEPS=0 avoids full-size bitmap allocations"
       else
         echo "skipped: RUN_BITMAP_STEPS=0 avoids full-size bitmap allocations"
       fi
@@ -139,6 +198,8 @@ for language in rust go; do
       if [[ "$run_steps_format" == "table" ]]; then
         print_table_row "$language" "$step" "failed" "-" "-" "-"
         printf '      %s\n' "$(compact_error "$output")" >&2
+      elif [[ "$run_steps_format" == "csv" ]]; then
+        print_csv_row "$language" "$step" "failed" "" "" "" "$(compact_error "$output")"
       else
         printf '%s\n' "$output"
       fi
@@ -154,6 +215,15 @@ for language in rust go; do
         "$(field_value "$output" unique)" \
         "$(field_value "$output" duration_ms)" \
         "$(field_value "$output" throughput_gb_s)"
+    elif [[ "$run_steps_format" == "csv" ]]; then
+      print_csv_row \
+        "$language" \
+        "$step" \
+        "ok" \
+        "$(field_value "$output" unique)" \
+        "$(field_value "$output" duration_ms)" \
+        "$(field_value "$output" throughput_gb_s)" \
+        ""
     else
       printf '%s\n' "$output"
     fi

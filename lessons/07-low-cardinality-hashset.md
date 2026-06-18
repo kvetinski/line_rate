@@ -1,36 +1,94 @@
 # Low-Cardinality Hash Set
 
-LineRate's most important workload is a huge file with a small number of unique IPs.
+## Concept
 
-Example:
+LineRate's most important workload is a huge file with a small number of unique IPs:
 
 ```text
-70 GB to 200 GB input
+70 GiB to 200 GiB input
 around 1100 unique IPs
 ```
 
 For that shape, a full IPv4 bitmap is exact but wasteful. Most bits remain zero.
 
+## What Changes
+
+Compared with lesson 06, each worker keeps only the IPs it actually sees instead of reserving space for the entire IPv4 universe. The merge step combines small sets rather than scanning hundreds of MiB per worker.
+
+## What Did Not Change
+
+The result is still exact. Workers still parse the same bytes and the final merge still deduplicates across workers. The difference is that state size now follows observed cardinality instead of address-space size.
+
+## Hot Path Shape
+
+Each worker performs local inserts:
+
+```text
+ip = parse_ipv4(line)
+worker_set.insert(ip)
+```
+
+For a file with only around 1100 unique IPs, the set can remain small enough to stay cache-friendly.
+
+## Run It
+
+```bash
+make run DATASET_GB=0.000001 APPROACH=step-07-local-hashset
+```
+
+## Expected Output
+
+Example captured on this machine:
+
+| Lang | Step | Status | Unique | ms | GiB/s |
+|---|---|---|---:|---:|---:|
+| rust | step07-local-hashset | ok | 5 | 0 | 0.0084 |
+| go | step07-local-hashset | ok | 5 | 0 | 0.0516 |
+
+## Bottleneck
+
+For low-cardinality data, a small thread-local set keeps worker state cache-resident and makes merge cost tiny. The remaining bottleneck is usually scanning/parsing the bytes and feeding memory fast enough.
+
+## Observed Result
+
+On the tracked low-cardinality runs with 1100 unique IPs, `local-hashset` is the main winner:
+
+| Dataset | Rust | Go |
+|---|---:|---:|
+| 1 GiB | 2.6794 GiB/s | 1.9640 GiB/s |
+| 10 GiB | 1.9106 GiB/s | 1.6749 GiB/s |
+| 100 GiB, preloaded | 1.6561 GiB/s | 1.4483 GiB/s |
+
+The 100 GiB result is labeled preloaded, not fully warm-cache, because the file is larger than RAM on the benchmark machine. See [results/README.md](../results/README.md).
+
+## How To Confirm The Bottleneck
+
+Useful evidence for this step:
+
+- tiny merge/count time compared with parse/collect time
+- peak RSS far below local-bitmap runs
+- throughput mostly tracking scan/parsing speed
+- high-cardinality data reducing the advantage of hash sets
+
+## Common Wrong Conclusion
+
+"Hash sets are always faster than bitmaps" is wrong. Hash sets win here because the input has low uniqueness; when cardinality rises, bitmap variants can become competitive.
+
+## Result Caveat
+
+This is not universally best. With very high cardinality, bitmap variants can become competitive because the fixed address-space representation starts to pay for itself.
+
+## Why This Matters
+
+This is the central LineRate lesson: optimization is not just making code lower-level. It is choosing a representation that matches the input distribution.
+
+## Takeaway
+
+For huge low-cardinality files, small local sets beat large universal representations.
+
 Code:
 
-- [Go step07](../implementations/go/step07-local-hashset/main.go)
 - [Go local hashset](../implementations/go/step07-local-hashset/local_hashset.go)
-- [Rust step07](../implementations/rust/step07-local-hashset/src/main.rs)
 - [Rust local hashset](../implementations/rust/step07-local-hashset/src/variants/local_hashset.rs)
-
-## Better Match
-
-A small thread-local set matches the data:
-
-- only stores observed IPs
-- keeps worker state small
-- merge cost is tiny
-- avoids scanning or merging large zero-filled bitmaps
-
-## Lesson
-
-Optimization is not just making code lower-level. It is choosing a representation that matches the input distribution.
-
-For low-cardinality data, `local-hashset` should be the first variant to study.
 
 Next: [Worker Scaling](08-worker-scaling.md)

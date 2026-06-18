@@ -13,8 +13,8 @@ func TestRunLocalHashSetCountsUniqueValues(t *testing.T) {
 		if err != nil {
 			t.Fatalf("runLocalHashSet workers=%d: %v", workers, err)
 		}
-		if got != 3 {
-			t.Fatalf("runLocalHashSet workers=%d unique = %d, want 3", workers, got)
+		if got.unique != 3 {
+			t.Fatalf("runLocalHashSet workers=%d unique = %d, want 3", workers, got.unique)
 		}
 	}
 }
@@ -24,8 +24,8 @@ func TestRunLocalHashSetHandlesFinalLineWithoutNewline(t *testing.T) {
 	if err != nil {
 		t.Fatalf("runLocalHashSet: %v", err)
 	}
-	if got != 2 {
-		t.Fatalf("unique = %d, want 2", got)
+	if got.unique != 2 {
+		t.Fatalf("unique = %d, want 2", got.unique)
 	}
 }
 
@@ -57,7 +57,7 @@ func TestRunLocalHashSetEmptyInput(t *testing.T) {
 	if err != nil {
 		t.Fatalf("runLocalHashSet: %v", err)
 	}
-	if got != 0 {
-		t.Fatalf("unique = %d, want 0", got)
+	if got.unique != 0 {
+		t.Fatalf("unique = %d, want 0", got.unique)
 	}
 }

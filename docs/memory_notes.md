@@ -70,7 +70,7 @@ On multi-socket machines, memory placement can matter. A local bitmap allocated 
 Use `perf_stat.sh` to look beyond wall-clock time:
 
 ```bash
-make perf-stat PERF_LANGUAGE=rust PERF_VARIANT=local-hashset PERF_WORKERS=2 BENCH_FILE=./data/ips_1gb.txt
+make run DATASET_GB=1 APPROACH=step-07-local-hashset WORKERS=2 RUN_REPS=3
 ```
 
 Useful signals include cache misses, branch misses, page faults, context switches, cycles, and instructions.

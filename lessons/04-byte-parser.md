@@ -1,10 +1,8 @@
 # Byte Parsing
 
+## Concept
+
 The parser turns an IPv4 line into a 32-bit integer without creating a string.
-
-## Why Avoid Strings
-
-String conversion can add allocation and copy cost. A general-purpose IP parser also handles many formats that this benchmark does not need, such as IPv6 or textual edge cases.
 
 LineRate only accepts decimal IPv4 lines:
 
@@ -14,25 +12,91 @@ LineRate only accepts decimal IPv4 lines:
 8.8.8.8
 ```
 
-## Parser Rules
+## What Changes
 
-The parser requires:
+Compared with lesson 03, the input path is still mmap, but parsing no longer creates strings or calls a general-purpose IP parser. The hot path now consumes bytes and produces a `u32`-style address value directly.
 
-- four octets
-- three dots
-- only decimal digits inside octets
-- each octet no larger than 255
-- no extra trailing content except line endings
+## What Did Not Change
 
-## In The Code
+This step is still single-threaded. It removes parser overhead, but it does not yet expose multiple cores or change the dedup data structure.
 
-The parser lives in:
+## Hot Path Shape
 
-- [Go step04](../implementations/go/step04-byte-parser/main.go)
+The parser follows a narrow contract:
+
+```rust
+// consume ASCII digits directly
+// reject octets above 255
+// combine four octets into one u32 key
+```
+
+The important part is not clever syntax. The important part is avoiding `String` allocation and avoiding a parser that accepts formats this benchmark does not need.
+
+## Run It
+
+```bash
+make run DATASET_GB=0.000001 APPROACH=step-04-byte-parser
+```
+
+## Expected Output
+
+Example captured on this machine:
+
+| Lang | Step | Status | Unique | ms | GiB/s |
+|---|---|---|---:|---:|---:|
+| rust | step04-byte-parser | ok | 5 | 0 | 0.2207 |
+| go | step04-byte-parser | ok | 5 | 0 | 0.1863 |
+
+## Bottleneck
+
+The parser avoids string allocation, but this step is still single-threaded. It can become CPU-bound on branch-heavy byte scanning before it reaches memory bandwidth.
+
+## Observed Result
+
+This lesson is about removing avoidable per-line work, not claiming a universal speedup from custom parsing. The parser is intentionally narrow and validated by shared Go/Rust golden cases in [tests/parser_golden.tsv](../tests/parser_golden.tsv).
+
+## How To Confirm The Bottleneck
+
+Useful evidence for this step:
+
+- fewer allocations than string-based parsing
+- lower parser CPU time in profiles
+- similar unique counts across Go, Rust, and the validator
+- golden tests catching invalid octets, whitespace, CRLF, and final-line edge cases
+
+## Common Wrong Conclusion
+
+"Custom parsers are always better" is too broad. A custom parser is justified here because the input contract is tiny and tested; a general input format would need a more general parser.
+
+## Parser Contract
+
+The shared golden parser tests cover:
+
+- CRLF endings
+- final line without newline
+- blank lines
+- leading and trailing whitespace
+- leading zeros
+- invalid octets
+- too few or too many octets
+
+The fixture lives at [tests/parser_golden.tsv](../tests/parser_golden.tsv).
+
+## Result Caveat
+
+This parser is intentionally narrow. It is right for a benchmark whose input contract is one IPv4 address per line. It is not a replacement for a general network address parser.
+
+## Why This Matters
+
+Once a file is already in memory, unnecessary allocation and overly general parsing can dominate. Specialized parsing is one of the cleanest wins in this project.
+
+## Takeaway
+
+Use the simplest parser that exactly matches the data contract, then test that contract hard.
+
+Code:
+
 - [Go parser](../implementations/go/step04-byte-parser/parser.go)
-- [Rust step04](../implementations/rust/step04-byte-parser/src/main.rs)
 - [Rust parser](../implementations/rust/step04-byte-parser/src/parser.rs)
-
-The output is `uint32` in Go and `u32` in Rust. That representation feeds directly into hash sets and bitmaps.
 
 Next: [Atomic Bitmap](05-atomic-bitmap.md)

@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"syscall"
+	"time"
 )
 
 const bytesPerGB = 1024 * 1024 * 1024
@@ -27,9 +28,11 @@ type generatorConfig struct {
 
 type generatorStats struct {
 	Output       string
+	MetadataPath string
 	TargetBytes  int64
 	WrittenBytes int64
 	Unique       int
+	ActualUnique int
 	Seed         int64
 	Distribution string
 }
@@ -44,9 +47,11 @@ func main() {
 	}
 
 	fmt.Printf("output=%s\n", stats.Output)
+	fmt.Printf("metadata=%s\n", stats.MetadataPath)
 	fmt.Printf("target_bytes=%d\n", stats.TargetBytes)
 	fmt.Printf("written_bytes=%d\n", stats.WrittenBytes)
 	fmt.Printf("unique=%d\n", stats.Unique)
+	fmt.Printf("actual_unique=%d\n", stats.ActualUnique)
 	fmt.Printf("seed=%d\n", stats.Seed)
 	fmt.Printf("distribution=%s\n", stats.Distribution)
 	fmt.Println("status=ok")
@@ -87,8 +92,10 @@ func generate(cfg generatorConfig) (generatorStats, error) {
 	writer := bufio.NewWriterSize(file, 4*1024*1024)
 	stats := generatorStats{
 		Output:       cfg.Output,
+		MetadataPath: metadataPath(cfg.Output),
 		TargetBytes:  targetBytes,
 		Unique:       cfg.Unique,
+		ActualUnique: cfg.Unique,
 		Seed:         cfg.Seed,
 		Distribution: cfg.Distribution,
 	}
@@ -126,6 +133,9 @@ func generate(cfg generatorConfig) (generatorStats, error) {
 	if err := file.Sync(); err != nil {
 		return generatorStats{}, err
 	}
+	if err := writeMetadata(cfg, stats); err != nil {
+		return generatorStats{}, err
+	}
 
 	return stats, nil
 }
@@ -154,8 +164,27 @@ func validateConfig(cfg generatorConfig) (int64, error) {
 	if targetBytes < 1 {
 		targetBytes = 1
 	}
+	minBytes := minimumBytesForUniqueSet(cfg.Unique, cfg.Seed)
+	if minBytes > int64(targetBytes) {
+		return 0, fmt.Errorf(
+			"--size-gb is too small for --unique=%d: need at least %d bytes to write every requested unique IP once, target is %.0f bytes",
+			cfg.Unique,
+			minBytes,
+			targetBytes,
+		)
+	}
 
 	return int64(targetBytes), nil
+}
+
+func minimumBytesForUniqueSet(unique int, seed int64) int64 {
+	var total int64
+	line := make([]byte, 0, 16)
+	for index := 0; index < unique; index++ {
+		line = appendIPv4Line(line[:0], ipForIndex(index, seed))
+		total += int64(len(line))
+	}
+	return total
 }
 
 func ensureParentDir(path string) error {
@@ -198,6 +227,26 @@ func ensureFreeSpace(path string, targetBytes uint64) error {
 
 func formatBytes(bytes uint64) string {
 	return fmt.Sprintf("%.2f GiB", float64(bytes)/bytesPerGB)
+}
+
+func metadataPath(output string) string {
+	return output + ".metadata.txt"
+}
+
+func writeMetadata(cfg generatorConfig, stats generatorStats) error {
+	contents := fmt.Sprintf(
+		"created_at_utc=%s\noutput=%s\ntarget_bytes=%d\nwritten_bytes=%d\nrequested_unique=%d\nactual_unique=%d\nseed=%d\ndistribution=%s\nsize_gb=%g\nstatus=ok\n",
+		time.Now().UTC().Format(time.RFC3339),
+		stats.Output,
+		stats.TargetBytes,
+		stats.WrittenBytes,
+		stats.Unique,
+		stats.ActualUnique,
+		stats.Seed,
+		stats.Distribution,
+		cfg.SizeGB,
+	)
+	return os.WriteFile(stats.MetadataPath, []byte(contents), 0o644)
 }
 
 type indexChooser struct {

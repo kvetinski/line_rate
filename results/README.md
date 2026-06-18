@@ -52,7 +52,7 @@ The low-cardinality summaries focus on `local-hashset`, because it is the safe a
 
 See [curated/metadata.md](curated/metadata.md) for machine and dataset metadata for the tracked chart inputs.
 
-Best observed warm-cache results:
+Best observed warm-cache results, shown as upper-bound snapshots:
 
 | Dataset | Language | Variant | Workers | Time | Throughput |
 |---|---|---|---:|---:|---:|
@@ -71,7 +71,7 @@ At 1,000,000 unique IPs in a 1 GiB file, the atomic bitmap becomes the best obse
 
 ## Remaining Larger Runs
 
-The roadmap originally called out 70 GiB to 200 GiB. This machine now has a completed 100 GiB low-cardinality run, which is enough to represent the huge-file case here. A 200 GiB run remains a future larger-machine pass.
+This machine has a completed 100 GiB low-cardinality run, which is enough to represent the huge-file case here. A 200 GiB run remains a future larger-machine pass.
 
 The 100 GiB run is labeled `preloaded` in the curated CSVs. It is not a fully warm-cache result because the dataset is larger than available RAM.
 
@@ -84,7 +84,5 @@ Reasons to defer 200 GiB on this workspace:
 Recommended next benchmark pass:
 
 ```bash
-make gen DATA_FILE=./data/ips_10gb_highcard.txt DATA_SIZE_GB=10 DATA_UNIQUE=10000000 DATA_SEED=42 DATA_DISTRIBUTION=uniform
-make validate-data DATA_FILE=./data/ips_10gb_highcard.txt
-LANGUAGES="rust go" VARIANTS="atomic-bitmap local-hashset" WORKERS="1 2 4 8 16" ./scripts/bench_matrix.sh ./data/ips_10gb_highcard.txt 1 warm
+make run DATASET_GB=10 DATASET_UNIQUE=10000000 APPROACH=full WORKERS="1 2 4 8 16" RUN_REPS=1
 ```

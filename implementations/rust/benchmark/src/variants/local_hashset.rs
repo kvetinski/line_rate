@@ -1,7 +1,9 @@
 use crate::parser::parse_ipv4;
 use crate::util::chunk::split_chunks;
+use crate::variants::result::VariantResult;
 use std::collections::HashSet;
 use std::fmt;
+use std::time::Instant;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LocalHashSetError {
@@ -22,17 +24,18 @@ impl fmt::Display for LocalHashSetError {
 
 impl std::error::Error for LocalHashSetError {}
 
-pub fn run(data: &[u8], workers: usize) -> Result<usize, LocalHashSetError> {
+pub fn run(data: &[u8], workers: usize) -> Result<VariantResult, LocalHashSetError> {
     if workers == 0 {
         return Err(LocalHashSetError::InvalidWorkerCount);
     }
     if data.is_empty() {
-        return Ok(0);
+        return Ok(VariantResult::empty());
     }
 
     let ranges = split_chunks(data, workers);
     let mut local_sets = Vec::with_capacity(ranges.len());
 
+    let collect_started = Instant::now();
     std::thread::scope(|scope| {
         let mut handles = Vec::with_capacity(ranges.len());
 
@@ -46,13 +49,19 @@ pub fn run(data: &[u8], workers: usize) -> Result<usize, LocalHashSetError> {
 
         Ok::<(), LocalHashSetError>(())
     })?;
+    let parse_collect_duration = collect_started.elapsed();
 
+    let merge_started = Instant::now();
     let mut merged = HashSet::new();
     for local in local_sets {
         merged.extend(local);
     }
 
-    Ok(merged.len())
+    Ok(VariantResult {
+        unique: merged.len(),
+        parse_collect_duration,
+        merge_count_duration: merge_started.elapsed(),
+    })
 }
 
 fn collect_chunk(data: &[u8], start: usize, end: usize) -> Result<HashSet<u32>, LocalHashSetError> {
@@ -89,20 +98,26 @@ fn collect_line(
 mod tests {
     use super::{run, LocalHashSetError};
 
+    fn unique(
+        result: Result<crate::variants::result::VariantResult, LocalHashSetError>,
+    ) -> Result<usize, LocalHashSetError> {
+        result.map(|value| value.unique)
+    }
+
     #[test]
     fn counts_unique_ipv4_values() {
         let data = b"192.168.1.1\n10.0.0.5\n192.168.1.1\n8.8.8.8\n";
 
-        assert_eq!(run(data, 1), Ok(3));
-        assert_eq!(run(data, 2), Ok(3));
-        assert_eq!(run(data, 16), Ok(3));
+        assert_eq!(unique(run(data, 1)), Ok(3));
+        assert_eq!(unique(run(data, 2)), Ok(3));
+        assert_eq!(unique(run(data, 16)), Ok(3));
     }
 
     #[test]
     fn handles_final_line_without_newline() {
         let data = b"192.168.1.1\n10.0.0.5";
 
-        assert_eq!(run(data, 4), Ok(2));
+        assert_eq!(unique(run(data, 4)), Ok(2));
     }
 
     #[test]
@@ -127,6 +142,6 @@ mod tests {
 
     #[test]
     fn empty_input_has_zero_unique_values() {
-        assert_eq!(run(b"", 8), Ok(0));
+        assert_eq!(unique(run(b"", 8)), Ok(0));
     }
 }

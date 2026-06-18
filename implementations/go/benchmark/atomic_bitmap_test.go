@@ -13,8 +13,8 @@ func TestRunAtomicBitmapCountsUniqueValues(t *testing.T) {
 		if err != nil {
 			t.Fatalf("runAtomicBitmapWithWordCount workers=%d: %v", workers, err)
 		}
-		if got != 4 {
-			t.Fatalf("runAtomicBitmapWithWordCount workers=%d unique = %d, want 4", workers, got)
+		if got.unique != 4 {
+			t.Fatalf("runAtomicBitmapWithWordCount workers=%d unique = %d, want 4", workers, got.unique)
 		}
 	}
 }
@@ -24,8 +24,8 @@ func TestRunAtomicBitmapHandlesFinalLineWithoutNewline(t *testing.T) {
 	if err != nil {
 		t.Fatalf("runAtomicBitmapWithWordCount: %v", err)
 	}
-	if got != 2 {
-		t.Fatalf("unique = %d, want 2", got)
+	if got.unique != 2 {
+		t.Fatalf("unique = %d, want 2", got.unique)
 	}
 }
 
@@ -57,7 +57,7 @@ func TestRunAtomicBitmapEmptyInput(t *testing.T) {
 	if err != nil {
 		t.Fatalf("runAtomicBitmapWithWordCount: %v", err)
 	}
-	if got != 0 {
-		t.Fatalf("unique = %d, want 0", got)
+	if got.unique != 0 {
+		t.Fatalf("unique = %d, want 0", got.unique)
 	}
 }

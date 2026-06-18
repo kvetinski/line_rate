@@ -8,6 +8,7 @@ target/
 data/
 results/*.csv
 results/*.metadata.txt
+results/runs/
 
 # Local/editor files
 .codex

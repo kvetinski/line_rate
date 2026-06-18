@@ -32,7 +32,7 @@ fi
 
 if ! command -v perf >/dev/null 2>&1; then
   echo "error: perf is not available on PATH." >&2
-  echo "Install the Linux perf package for this kernel, or skip make perf-stat on this machine." >&2
+  echo "Install the Linux perf package for this kernel, or skip perf counter collection on this machine." >&2
   exit 127
 fi
 

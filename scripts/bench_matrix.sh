@@ -16,7 +16,7 @@ metadata_file="${output_csv%.csv}.metadata.txt"
 
 languages="${LANGUAGES:-rust go}"
 variants="${VARIANTS:-local-hashset}"
-workers="${WORKERS:-1 2 4 8 16}"
+workers="${WORKERS:-2 4 8 16 24 32}"
 warm_preload="${WARM_PRELOAD:-1}"
 ipv4_bitmap_bytes=$((512 * 1024 * 1024))
 allow_unsafe_memory="${ALLOW_UNSAFE_MEMORY:-0}"
@@ -58,9 +58,9 @@ done
 
 for variant in $variants; do
   case "$variant" in
-    atomic-bitmap|local-bitmap|local-hashset) ;;
+    atomic-bitmap|local-bitmap|local-hashset|streaming-hashset) ;;
     *)
-      echo "unsupported variant: $variant (expected atomic-bitmap, local-bitmap, or local-hashset)" >&2
+      echo "unsupported variant: $variant (expected atomic-bitmap, local-bitmap, local-hashset, or streaming-hashset)" >&2
       exit 2
       ;;
   esac
@@ -181,8 +181,13 @@ append_csv_row() {
   local file_bytes="$7"
   local unique="$8"
   local duration_ms="$9"
-  local throughput_gb_s="${10}"
-  local error="${11}"
+  local parse_collect_ms="${10}"
+  local merge_count_ms="${11}"
+  local throughput_gb_s="${12}"
+  local peak_rss_kib="${13}"
+  local minor_page_faults="${14}"
+  local major_page_faults="${15}"
+  local error="${16}"
   local timestamp
   timestamp="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
@@ -198,7 +203,12 @@ append_csv_row() {
     csv_escape "$file_bytes"; printf ','
     csv_escape "$unique"; printf ','
     csv_escape "$duration_ms"; printf ','
+    csv_escape "$parse_collect_ms"; printf ','
+    csv_escape "$merge_count_ms"; printf ','
     csv_escape "$throughput_gb_s"; printf ','
+    csv_escape "$peak_rss_kib"; printf ','
+    csv_escape "$minor_page_faults"; printf ','
+    csv_escape "$major_page_faults"; printf ','
     csv_escape "$error"; printf '\n'
   } >> "$output_csv"
 }
@@ -297,7 +307,7 @@ fi
 
 write_metadata
 
-echo "timestamp,cache_mode,language,variant,workers,run,status,exit_code,file_bytes,unique,duration_ms,throughput_gb_s,error" > "$output_csv"
+echo "timestamp,cache_mode,language,variant,workers,run,status,exit_code,file_bytes,unique,duration_ms,parse_collect_ms,merge_count_ms,throughput_gb_s,peak_rss_kib,minor_page_faults,major_page_faults,error" > "$output_csv"
 
 for language in $languages; do
   binary="$repo_root/bin/ipdedup-$language"
@@ -318,6 +328,11 @@ for language in $languages; do
               "$run" \
               "failed" \
               "$exit_code" \
+              "" \
+              "" \
+              "" \
+              "" \
+              "" \
               "" \
               "" \
               "" \
@@ -344,6 +359,11 @@ for language in $languages; do
             "" \
             "" \
             "" \
+            "" \
+            "" \
+            "" \
+            "" \
+            "" \
             "$(compact_error "$output")"
           continue
         fi
@@ -351,7 +371,12 @@ for language in $languages; do
         file_bytes="$(printf '%s\n' "$output" | awk -F= '$1 == "file_bytes" { print $2 }')"
         unique="$(printf '%s\n' "$output" | awk -F= '$1 == "unique" { print $2 }')"
         duration_ms="$(printf '%s\n' "$output" | awk -F= '$1 == "duration_ms" { print $2 }')"
+        parse_collect_ms="$(printf '%s\n' "$output" | awk -F= '$1 == "parse_collect_ms" { print $2 }')"
+        merge_count_ms="$(printf '%s\n' "$output" | awk -F= '$1 == "merge_count_ms" { print $2 }')"
         throughput_gb_s="$(printf '%s\n' "$output" | awk -F= '$1 == "throughput_gb_s" { print $2 }')"
+        peak_rss_kib="$(printf '%s\n' "$output" | awk -F= '$1 == "peak_rss_kib" { print $2 }')"
+        minor_page_faults="$(printf '%s\n' "$output" | awk -F= '$1 == "minor_page_faults" { print $2 }')"
+        major_page_faults="$(printf '%s\n' "$output" | awk -F= '$1 == "major_page_faults" { print $2 }')"
 
         if [[ -z "$file_bytes" || -z "$unique" || -z "$duration_ms" || -z "$throughput_gb_s" ]]; then
           append_csv_row \
@@ -364,7 +389,12 @@ for language in $languages; do
             "$file_bytes" \
             "$unique" \
             "$duration_ms" \
+            "$parse_collect_ms" \
+            "$merge_count_ms" \
             "$throughput_gb_s" \
+            "$peak_rss_kib" \
+            "$minor_page_faults" \
+            "$major_page_faults" \
             "missing expected output fields: $(compact_error "$output")"
           continue
         fi
@@ -379,7 +409,12 @@ for language in $languages; do
           "$file_bytes" \
           "$unique" \
           "$duration_ms" \
+          "$parse_collect_ms" \
+          "$merge_count_ms" \
           "$throughput_gb_s" \
+          "$peak_rss_kib" \
+          "$minor_page_faults" \
+          "$major_page_faults" \
           ""
       done
     done
