@@ -11,7 +11,13 @@ around 1100 unique IPs
 
 For that shape, a full IPv4 bitmap is exact but wasteful. Most bits remain zero.
 
-## What Changes
+## Mental Model
+
+Make state proportional to what the file actually contains, not to every IPv4 address that could exist. For low-cardinality input, each worker's set stays small and the final merge is tiny.
+
+This is the point where input distribution, not just implementation technique, chooses the winning data structure.
+
+## What Changed
 
 Compared with lesson 06, each worker keeps only the IPs it actually sees instead of reserving space for the entire IPv4 universe. The merge step combines small sets rather than scanning hundreds of MiB per worker.
 
@@ -19,13 +25,17 @@ Compared with lesson 06, each worker keeps only the IPs it actually sees instead
 
 The result is still exact. Workers still parse the same bytes and the final merge still deduplicates across workers. The difference is that state size now follows observed cardinality instead of address-space size.
 
-## Hot Path Shape
+## Annotated Hot Path
 
-Each worker performs local inserts:
+Each worker owns a small set and inserts parsed IPs locally:
 
-```text
-ip = parse_ipv4(line)
-worker_set.insert(ip)
+```rust
+let mut set = HashSet::new();
+
+let ip = parse_ipv4(line).ok_or(LocalHashSetError::InvalidIpv4 { byte_offset })?;
+
+// Private set: state grows with observed cardinality, not IPv4 address space.
+set.insert(ip);
 ```
 
 For a file with only around 1100 unique IPs, the set can remain small enough to stay cache-friendly.
@@ -38,12 +48,14 @@ make run DATASET_GB=0.000001 APPROACH=step-07-local-hashset
 
 ## Expected Output
 
-Example captured on this machine:
+Look for the final `Results` table:
 
-| Lang | Step | Status | Unique | ms | GiB/s |
-|---|---|---|---:|---:|---:|
-| rust | step07-local-hashset | ok | 5 | 0 | 0.0084 |
-| go | step07-local-hashset | ok | 5 | 0 | 0.0516 |
+```text
+Lang   Approach                     Workers Runs Median ms  Median GiB/s Best GiB/s   Unique
+------ ---------------------------- ------- ---- --------- ------------- ---------- --------
+go     local-hashset                      1    1         0        varies     varies        5
+rust   local-hashset                      1    1         0        varies     varies        5
+```
 
 ## Bottleneck
 

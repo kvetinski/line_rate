@@ -12,7 +12,13 @@ worker 2 bitmap  -> merged bitmap -> count bits
 worker N bitmap /
 ```
 
-## What Changes
+## Mental Model
+
+Give each worker ownership of its writes while scanning, then combine the results after the hot path is finished. This changes synchronization from "during every record" to "after all records."
+
+The price is memory: each worker owns a full IPv4 bitmap even if the file contains only a few unique addresses.
+
+## What Changed
 
 Compared with lesson 05, workers no longer coordinate while parsing. The synchronization moves out of the hot path and into a final merge phase.
 
@@ -20,12 +26,18 @@ Compared with lesson 05, workers no longer coordinate while parsing. The synchro
 
 The representation still reserves one bit for every possible IPv4 address. Removing atomics does not remove bitmap allocation, zeroing, merge bandwidth, or final bit counting.
 
-## Hot Path Shape
+## Annotated Hot Path
 
-Each worker writes only its private memory:
+Each worker allocates and writes its own bitmap:
 
-```text
-worker_bitmap[word_index] |= bit_mask
+```rust
+let mut bitmap = vec![0u64; word_count];
+
+let ip = parse_ipv4(line).ok_or(BitmapError::InvalidIpv4 { byte_offset })?;
+let (word_index, mask) = bit_position(ip, bitmap.len(), byte_offset)?;
+
+// Private bitmap: this is a normal write, not an atomic update.
+bitmap[word_index] |= mask;
 ```
 
 After parsing, the program ORs worker bitmaps together and counts the final bits.
@@ -38,12 +50,14 @@ make run DATASET_GB=0.000001 APPROACH=step-06-local-bitmap
 
 ## Expected Output
 
-Example captured on this machine:
+Look for the final `Results` table. On small files, full bitmap allocation and merge work dominate:
 
-| Lang | Step | Status | Unique | ms | GiB/s |
-|---|---|---|---:|---:|---:|
-| rust | step06-local-bitmap | ok | 5 | 545 | 0.0000 |
-| go | step06-local-bitmap | ok | 5 | 394 | 0.0000 |
+```text
+Lang   Approach                     Workers Runs Median ms  Median GiB/s Best GiB/s   Unique
+------ ---------------------------- ------- ---- --------- ------------- ---------- --------
+go     local-bitmap                       1    1       varies       0.0000     0.0000        5
+rust   local-bitmap                       1    1       varies       0.0000     0.0000        5
+```
 
 ## Bottleneck
 

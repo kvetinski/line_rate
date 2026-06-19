@@ -38,6 +38,12 @@ Useful evidence before choosing:
 
 "The final variant is always the best one" is the wrong framing. `local-hashset` is the central low-cardinality result, but high-cardinality data and memory constraints can point to different choices.
 
+## Language Differences
+
+Go and Rust results can diverge even when the high-level design is the same. Useful hypotheses include allocator behavior, bounds-check elimination, hash map implementation, goroutine versus thread scheduling, atomic operation codegen, mmap wrapper overhead, parser implementation details, and build flags.
+
+The design choice still starts with workload shape. If both languages show the same scaling curve, the representation is probably the bigger story. If only one language diverges, the next investigation is the specific implementation path that differs.
+
 ## Production Caveats
 
 LineRate is a benchmark and tutorial, not a production IP-processing library:

@@ -12,13 +12,35 @@ LineRate can hit several ceilings:
 - atomic contention in `atomic-bitmap`
 - merge bandwidth in `local-bitmap`
 
-## What Changes
+## Mental Model
+
+Worker count is a measurement variable. A scaling curve asks where the program stops turning more parallelism into more throughput.
+
+The shape of the curve is evidence: early gains show parallel work, flat regions show a shared ceiling, and regressions show coordination or memory pressure.
+
+## What Changed
 
 Compared with lesson 07, the algorithm is no longer changing. The experiment changes worker count to reveal where the implementation stops scaling.
 
 ## What Did Not Change
 
 The file, parser, variant, cache mode, and dataset cardinality must stay fixed while worker count changes. Otherwise the scaling curve is mixing multiple experiments.
+
+The chunking contract must also stay fixed. Adding workers changes how many newline-aligned byte ranges are scanned, not which records exist. Every worker count must preserve the same unique count for the same file.
+
+## Correctness Invariants
+
+Before interpreting a scaling curve, verify the parallel split still has the same semantics as a single scan:
+
+- no line is skipped
+- no line is parsed twice
+- chunk starts align to the first full line in the range
+- chunk ends stop after a full line
+- final lines without trailing newlines are handled
+- empty input returns zero unique values
+- invalid-line behavior is consistent across worker counts, Go, and Rust
+
+If the unique count changes when worker count changes, the benchmark is measuring a correctness bug, not scaling. See [Concurrency Notes](../docs/concurrency_notes.md) for the full chunking contract.
 
 ## Run It
 
@@ -31,19 +53,21 @@ make run DATASET_GB=1 APPROACH=step-08-worker-scaling RUN_REPS=3
 To choose worker counts explicitly:
 
 ```bash
-make run DATASET_GB=1 APPROACH=step-08-worker-scaling WORKERS="2 4 8 16 24 32" RUN_REPS=3
+make run DATASET_GB=1 APPROACH=step-08-worker-scaling WORKERS="1 2 4 8 16 24 32" RUN_REPS=3
 ```
 
 ## Expected Output
 
-The script prints the generated CSV and metadata paths:
+The runner prints the generated CSV, metadata, chart paths, and a final `Results` table. The table reports the best worker count per language and approach by median throughput:
 
 ```text
-results/bench_warm_<timestamp>.csv
-results/bench_warm_<timestamp>.metadata.txt
+Lang   Approach                     Workers Runs Median ms  Median GiB/s Best GiB/s   Unique
+------ ---------------------------- ------- ---- --------- ------------- ---------- --------
+go     local-hashset                 varies    3    varies        varies     varies     1100
+rust   local-hashset                 varies    3    varies        varies     varies     1100
 ```
 
-Each CSV row includes language, variant, worker count, run number, status, duration, throughput, and any error text.
+The CSV keeps every worker/run row, including skipped or failed rows, so the chart and raw data still show the full scaling matrix.
 
 ## Bottleneck
 

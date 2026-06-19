@@ -18,7 +18,13 @@ The memory math is fixed by the IPv4 address space:
 
 That cost exists before the file has been scanned.
 
-## What Changes
+## Mental Model
+
+The bitmap turns deduplication into direct addressing: an IP chooses exactly one bit. Sharing one bitmap makes the final answer simple, because all workers update the same exact representation.
+
+The tradeoff is that every worker now coordinates through shared cache lines in the hot path.
+
+## What Changed
 
 Compared with lesson 04, the parser can now run in multiple workers and write into one shared exact set representation. Correctness is simple because duplicate writes set the same bit.
 
@@ -26,17 +32,19 @@ Compared with lesson 04, the parser can now run in multiple workers and write in
 
 Every worker still parses the same input format and produces the same exact unique count. The change is where dedup state lives: one shared bitmap instead of one local set.
 
-## Hot Path Shape
+## Annotated Hot Path
 
-The core operation is small but synchronized:
+Each parsed IP maps to one bitmap word and one bit mask:
 
-```text
-word_index = ip / 64
-bit_mask   = 1 << (ip % 64)
-atomic_or(bitmap[word_index], bit_mask)
+```rust
+let ip = parse_ipv4(line).ok_or(BitmapError::InvalidIpv4 { byte_offset })?;
+let (word_index, mask) = bit_position(ip, bitmap.len(), byte_offset)?;
+
+// Shared bitmap: every worker coordinates through this atomic word.
+bitmap[word_index].fetch_or(mask, Ordering::Relaxed);
 ```
 
-The write is idempotent, but the cache line still needs ownership on the writing core.
+The write is idempotent, so repeated IPs remain correct. The cost is that the cache line still needs ownership on the writing core.
 
 ## Run It
 
@@ -46,12 +54,14 @@ make run DATASET_GB=0.000001 APPROACH=step-05-atomic-bitmap
 
 ## Expected Output
 
-Example captured on this machine:
+Look for the final `Results` table. On a smoke-sized file, bitmap initialization dominates and throughput is not meaningful:
 
-| Lang | Step | Status | Unique | ms | GiB/s |
-|---|---|---|---:|---:|---:|
-| rust | step05-atomic-bitmap | ok | 5 | 175 | 0.0000 |
-| go | step05-atomic-bitmap | ok | 5 | 113 | 0.0000 |
+```text
+Lang   Approach                     Workers Runs Median ms  Median GiB/s Best GiB/s   Unique
+------ ---------------------------- ------- ---- --------- ------------- ---------- --------
+go     atomic-bitmap                      1    1       varies       0.0000     0.0000        5
+rust   atomic-bitmap                      1    1       varies       0.0000     0.0000        5
+```
 
 ## Bottleneck
 

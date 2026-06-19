@@ -10,7 +10,13 @@ LineRate uses mmap to make the input look like one contiguous byte slice:
 file on disk -> OS page cache -> process address space -> byte ranges for workers
 ```
 
-## What Changes
+## Mental Model
+
+With mmap, the file is no longer pulled through a reader API one buffer at a time. The program sees a stable byte range and the OS loads pages on demand.
+
+That makes the input easier to split later, but it also makes page-cache state part of the experiment.
+
+## What Changed
 
 Compared with lesson 02, the program stops asking a buffered reader for lines. It maps the file once, scans byte ranges directly, and prepares the structure needed for later worker chunking.
 
@@ -24,6 +30,42 @@ Changed:
 
 At this step, the parser can still be the dominant cost. Cold-cache runs still wait on disk and page faults, and mmap does not make page faults disappear.
 
+## Chunking Invariants
+
+mmap makes worker chunking practical because every worker can receive a byte range from the same mapped slice. The split is only correct if the ranges preserve line records exactly:
+
+- ranges are contiguous from byte `0` to `data.len()`
+- split points move forward to newline boundaries
+- no line is skipped or parsed twice
+- worker starts and ends align to full lines
+- final lines without trailing newlines are still parsed
+- empty input returns zero unique values
+
+These invariants are shared by the Go and Rust benchmark implementations. See [Concurrency Notes](../docs/concurrency_notes.md) for the full contract.
+
+## Annotated Hot Path
+
+The chunker starts with even byte targets, then moves each boundary forward until it reaches a full line:
+
+```rust
+let target = data.len() * worker / workers;
+let end = align_chunk_boundary(data, target);
+
+// The next worker starts exactly where this worker ends.
+ranges.push((start, end));
+start = end;
+```
+
+The alignment step is what prevents partial records:
+
+```rust
+while boundary < data.len() && data[boundary] != b'\n' {
+    boundary += 1;
+}
+```
+
+This is the mmap lesson's practical payoff: the program can reason about byte ranges directly, but still hand each worker whole lines.
+
 ## Run It
 
 ```bash
@@ -32,12 +74,14 @@ make run DATASET_GB=0.000001 APPROACH=step-03-mmap
 
 ## Expected Output
 
-Example captured on this machine:
+Look for the final `Results` table. The smoke-sized file validates behavior; larger runs are needed for stable throughput:
 
-| Lang | Step | Status | Unique | ms | GiB/s |
-|---|---|---|---:|---:|---:|
-| rust | step03-mmap | ok | 5 | 0 | 0.1227 |
-| go | step03-mmap | ok | 5 | 0 | 0.1117 |
+```text
+Lang   Approach                     Workers Runs Median ms  Median GiB/s Best GiB/s   Unique
+------ ---------------------------- ------- ---- --------- ------------- ---------- --------
+go     step03-mmap                        1    1         0        varies     varies        5
+rust   step03-mmap                        1    1         0        varies     varies        5
+```
 
 ## Bottleneck
 

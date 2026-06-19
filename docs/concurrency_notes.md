@@ -2,6 +2,28 @@
 
 LineRate uses the same high-level worker model for all variants: split the mapped file into newline-aligned chunks, process chunks in parallel, then combine results. The important difference is where mutable state lives.
 
+## Chunking Correctness
+
+Parallel chunking is correct only if splitting the byte slice preserves the same records a single-threaded scan would see. LineRate treats chunking as a shared contract for all parallel variants.
+
+The chunker guarantees:
+
+- the first range starts at byte `0`
+- the final range ends at `data.len()`
+- ranges are contiguous
+- no byte is skipped or duplicated
+- no line is skipped
+- no line is processed by two workers
+- worker starts align to the first full line in the range
+- worker ends stop after a full line
+- final lines without trailing newlines are handled
+- empty input returns zero ranges and therefore zero unique values
+- invalid-line behavior remains the parser's responsibility and is consistent across Go and Rust
+
+Candidate split points are moved forward to newline boundaries. This can produce fewer ranges than requested workers when the file has fewer lines than workers, preserving record boundaries instead of splitting a line in half.
+
+The Go and Rust chunk tests cover empty input, zero workers, many workers, line alignment, and no skipped or duplicated bytes.
+
 ## Atomic Bitmap
 
 The atomic bitmap variant has one shared bitmap for the entire IPv4 address space. Workers parse IP addresses and set bits in that shared bitmap with atomic OR operations.
@@ -52,4 +74,4 @@ The benchmark matrix intentionally tries multiple worker counts. The best result
 
 ## Practical Rule
 
-Use worker scaling as a measurement question, not a default. The same code can prefer 2 workers, 8 workers, or 32 workers depending on file size, cache state, cardinality, and machine memory bandwidth.
+Worker scaling is a measurement question, not a default. The same code can favor 2 workers, 8 workers, or 32 workers depending on file size, cache state, cardinality, and machine memory bandwidth.

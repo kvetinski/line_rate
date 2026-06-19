@@ -15,7 +15,13 @@ print set size
 
 This is a good first version because it is obviously correct. It is also the baseline that makes later improvements meaningful.
 
-## What Changes
+## Mental Model
+
+Treat the file as a stream of independent records. Each line becomes one parsed IP, and one set owns the exact answer.
+
+The important property is trust: if later versions disagree with this one on valid input, the optimized version is suspicious until proven otherwise.
+
+## What Changed
 
 Nothing is optimized yet. This lesson defines the behavior every later implementation must preserve: read one IPv4 address per line and return the exact unique count.
 
@@ -31,12 +37,14 @@ make run DATASET_GB=0.000001 APPROACH=step-01-naive
 
 ## Expected Output
 
-The exact throughput is not meaningful on the tiny file. This example was captured on this machine:
+The exact throughput is not meaningful on the smoke-sized file. Look for the final `Results` table:
 
-| Lang | Step | Status | Unique | ms | GiB/s |
-|---|---|---|---:|---:|---:|
-| rust | step01-naive | ok | 5 | 0 | 0.0378 |
-| go | step01-naive | ok | 5 | 0 | 0.0708 |
+```text
+Lang   Approach                     Workers Runs Median ms  Median GiB/s Best GiB/s   Unique
+------ ---------------------------- ------- ---- --------- ------------- ---------- --------
+go     step01-naive                       1    1         0        varies     varies        5
+rust   step01-naive                       1    1         0        varies     varies        5
+```
 
 ## Bottleneck
 

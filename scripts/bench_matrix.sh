@@ -16,7 +16,7 @@ metadata_file="${output_csv%.csv}.metadata.txt"
 
 languages="${LANGUAGES:-rust go}"
 variants="${VARIANTS:-local-hashset}"
-workers="${WORKERS:-2 4 8 16 24 32}"
+workers="${WORKERS:-1 2 4 8 16 24 32}"
 warm_preload="${WARM_PRELOAD:-1}"
 ipv4_bitmap_bytes=$((512 * 1024 * 1024))
 allow_unsafe_memory="${ALLOW_UNSAFE_MEMORY:-0}"
@@ -141,6 +141,23 @@ estimate_bitmap_peak_bytes() {
   printf '%s\n' "$peak"
 }
 
+estimate_variant_worker_peak_bytes() {
+  local variant="$1"
+  local worker_count="$2"
+
+  case "$variant" in
+    atomic-bitmap)
+      printf '%s\n' "$ipv4_bitmap_bytes"
+      ;;
+    local-bitmap)
+      printf '%s\n' "$(((worker_count + 1) * ipv4_bitmap_bytes))"
+      ;;
+    *)
+      printf '0\n'
+      ;;
+  esac
+}
+
 mem_available_bytes() {
   if [[ -r /proc/meminfo ]]; then
     awk '/MemAvailable/ { printf "%d\n", $2 * 1024; exit }' /proc/meminfo
@@ -161,6 +178,126 @@ compact_error() {
     value="${value:0:240}..."
   fi
   printf '%s' "$value"
+}
+
+count_words_in_string() {
+  local count=0
+  local value
+  for value in $1; do
+    count=$((count + 1))
+  done
+  printf '%s\n' "$count"
+}
+
+clear_live_line() {
+  if [[ -t 2 ]]; then
+    printf '\r%*s\r' 120 "" >&2
+  fi
+}
+
+progress_header() {
+  echo "" >&2
+  echo "Benchmark progress" >&2
+  printf '%-6s %-18s %-36s %-10s %s\n' "Lang" "Approach" "Workers" "Status" "Details" >&2
+  printf '%-6s %-18s %-36s %-10s %s\n' "------" "------------------" "------------------------------------" "----------" "------------------------" >&2
+}
+
+progress_live() {
+  local index="$1"
+  local total="$2"
+  local language="$3"
+  local variant="$4"
+  local worker_count="$5"
+  local run="$6"
+  local frame
+  local frames=("-" "\\" "|" "/")
+
+  if [[ -t 2 ]]; then
+    frame="${frames[$((index % 4))]}"
+    printf '\r%-120s' "${frame} running ${index}/${total}: ${language} ${variant} workers=${worker_count} run=${run}" >&2
+  fi
+}
+
+progress_table_row() {
+  local language="$1"
+  local variant="$2"
+  local worker_summary="$3"
+  local status="$4"
+  local details="$5"
+
+  clear_live_line
+  printf '%-6s %-18s %-36s %-10s %s\n' "$language" "$variant" "$worker_summary" "$status" "$details" >&2
+}
+
+add_worker_to_var() {
+  local var_name="$1"
+  local worker_count="$2"
+  local current="${!var_name:-}"
+
+  if [[ -z "$current" ]]; then
+    printf -v "$var_name" '%s' "$worker_count"
+  else
+    printf -v "$var_name" '%s,%s' "$current" "$worker_count"
+  fi
+}
+
+worker_summary() {
+  local ok_workers="$1"
+  local skipped_workers="$2"
+  local failed_workers="$3"
+
+  if [[ -z "$skipped_workers" && -z "$failed_workers" ]]; then
+    printf '%s' "${ok_workers:-none}"
+    return
+  fi
+
+  printf 'ok:%s' "${ok_workers:-none}"
+  if [[ -n "$skipped_workers" ]]; then
+    printf ' skip:%s' "$skipped_workers"
+  fi
+  if [[ -n "$failed_workers" ]]; then
+    printf ' fail:%s' "$failed_workers"
+  fi
+}
+
+run_capture() {
+  local label="$1"
+  shift
+  local tmp
+  local status_tmp
+  local pid
+  local frame_index=0
+  local frame
+  local frames=("-" "\\" "|" "/")
+
+  tmp="$(mktemp)"
+  status_tmp="$(mktemp)"
+  if [[ -t 2 ]]; then
+    (
+      set +e
+      "$@" >"$tmp" 2>&1
+      printf '%s' "$?" >"$status_tmp"
+    ) &
+    pid=$!
+    while [[ ! -s "$status_tmp" ]]; do
+      frame="${frames[$((frame_index % 4))]}"
+      printf '\r%-120s' "${frame} ${label}" >&2
+      frame_index=$((frame_index + 1))
+      sleep 0.2
+    done
+    set +e
+    wait "$pid"
+    capture_exit="$(cat "$status_tmp")"
+    set -e
+    clear_live_line
+    capture_output="$(cat "$tmp")"
+  else
+    set +e
+    capture_output="$("$@" 2>&1)"
+    capture_exit=$?
+    set -e
+  fi
+  rm -f "$tmp" "$status_tmp"
 }
 
 csv_escape() {
@@ -214,38 +351,17 @@ append_csv_row() {
 }
 
 preflight_bitmap_memory() {
-  local max_workers
   local peak
   local available
-  max_workers="$(max_worker_count)"
   peak="$(estimate_bitmap_peak_bytes)"
 
   if (( peak == 0 )); then
     return
   fi
 
-  echo "memory preflight: bitmap variant(s) requested; estimates are per benchmark process." >&2
-  if (( repetitions == 0 )); then
-    echo "memory preflight: repetitions=0, so no benchmark process will allocate bitmap memory." >&2
-  fi
-  if has_variant atomic-bitmap; then
-    echo "memory preflight: atomic-bitmap uses about $(format_gib "$ipv4_bitmap_bytes")." >&2
-  fi
-  if has_variant local-bitmap; then
-    echo "memory preflight: local-bitmap at ${max_workers} workers uses about $(format_gib "$peak") peak: (workers + 1) * 512 MiB." >&2
-  fi
-
   available="$(mem_available_bytes)"
-  if (( available > 0 && peak > available && repetitions > 0 )); then
-    if [[ "$allow_unsafe_memory" == "1" ]]; then
-      echo "warning: estimated bitmap peak $(format_gib "$peak") exceeds current MemAvailable $(format_gib "$available"); continuing because ALLOW_UNSAFE_MEMORY=1." >&2
-    else
-      echo "error: estimated bitmap peak $(format_gib "$peak") exceeds current MemAvailable $(format_gib "$available")." >&2
-      echo "Use fewer workers, drop local-bitmap from VARIANTS, or set ALLOW_UNSAFE_MEMORY=1 if you intentionally want to risk swapping/OOM." >&2
-      exit 1
-    fi
-  elif (( available > 0 && peak * 100 > available * 75 )); then
-    echo "warning: estimated bitmap peak $(format_gib "$peak") is more than 75% of current MemAvailable $(format_gib "$available")." >&2
+  if (( available > 0 && peak > available && repetitions > 0 && allow_unsafe_memory == 1 )); then
+    echo "warning: estimated bitmap peak $(format_gib "$peak") exceeds current MemAvailable $(format_gib "$available"); continuing because ALLOW_UNSAFE_MEMORY=1." >&2
   fi
 }
 
@@ -301,26 +417,74 @@ write_metadata() {
 preflight_results_disk
 preflight_bitmap_memory
 
+progress_header
+
 if [[ "$cache_mode" == "warm" && "$warm_preload" != "0" ]]; then
-  dd if="$input_file" of=/dev/null bs=64M status=none
+  run_capture "preloading input through the OS page cache" dd if="$input_file" of=/dev/null bs=64M status=none
+  if (( capture_exit == 0 )); then
+    progress_table_row "-" "preload" "-" "ok" "input read once"
+  else
+    progress_table_row "-" "preload" "-" "failed" "$(compact_error "$capture_output")"
+    exit "$capture_exit"
+  fi
 fi
 
 write_metadata
 
 echo "timestamp,cache_mode,language,variant,workers,run,status,exit_code,file_bytes,unique,duration_ms,parse_collect_ms,merge_count_ms,throughput_gb_s,peak_rss_kib,minor_page_faults,major_page_faults,error" > "$output_csv"
 
+total_rows=$(( $(count_words_in_string "$languages") * $(count_words_in_string "$variants") * $(count_words_in_string "$workers") * repetitions ))
+row_index=0
+
 for language in $languages; do
   binary="$repo_root/bin/ipdedup-$language"
   for variant in $variants; do
+    ok_workers=""
+    skipped_workers=""
+    failed_workers=""
+    variant_status="ok"
+    variant_details=""
+
     for worker_count in $workers; do
+      worker_status="ok"
       for run in $(seq 1 "$repetitions"); do
+        row_index=$((row_index + 1))
+        variant_peak="$(estimate_variant_worker_peak_bytes "$variant" "$worker_count")"
+        available="$(mem_available_bytes)"
+        if (( repetitions > 0 && variant_peak > 0 && available > 0 && variant_peak > available && allow_unsafe_memory != 1 )); then
+          progress_live "$row_index" "$total_rows" "$language" "$variant" "$worker_count" "$run/$repetitions"
+          worker_status="skipped"
+          variant_details="unsafe bitmap workers skipped"
+          append_csv_row \
+            "$language" \
+            "$variant" \
+            "$worker_count" \
+            "$run" \
+            "skipped" \
+            "0" \
+            "" \
+            "" \
+            "" \
+            "" \
+            "" \
+            "" \
+            "" \
+            "" \
+            "" \
+            "estimated peak $(format_gib "$variant_peak") exceeds current MemAvailable $(format_gib "$available")"
+          continue
+        fi
+
+        progress_live "$row_index" "$total_rows" "$language" "$variant" "$worker_count" "$run/$repetitions"
         if [[ "$cache_mode" == "cold" ]]; then
-          set +e
-          output="$("$repo_root/scripts/drop_cache.sh" 2>&1)"
-          exit_code=$?
-          set -e
+          run_capture "dropping page cache for ${language} ${variant} workers=${worker_count}" "$repo_root/scripts/drop_cache.sh"
+          output="$capture_output"
+          exit_code="$capture_exit"
 
           if (( exit_code != 0 )); then
+            worker_status="failed"
+            variant_status="failed"
+            variant_details="drop_cache failed"
             append_csv_row \
               "$language" \
               "$variant" \
@@ -342,12 +506,14 @@ for language in $languages; do
           fi
         fi
 
-        set +e
-        output="$("$binary" --variant "$variant" --workers "$worker_count" --file "$input_file" 2>&1)"
-        exit_code=$?
-        set -e
+        run_capture "running ${language} ${variant} workers=${worker_count} run=${run}/${repetitions}" "$binary" --variant "$variant" --workers "$worker_count" --file "$input_file"
+        output="$capture_output"
+        exit_code="$capture_exit"
 
         if (( exit_code != 0 )); then
+          worker_status="failed"
+          variant_status="failed"
+          variant_details="benchmark command failed"
           append_csv_row \
             "$language" \
             "$variant" \
@@ -379,6 +545,9 @@ for language in $languages; do
         major_page_faults="$(printf '%s\n' "$output" | awk -F= '$1 == "major_page_faults" { print $2 }')"
 
         if [[ -z "$file_bytes" || -z "$unique" || -z "$duration_ms" || -z "$throughput_gb_s" ]]; then
+          worker_status="failed"
+          variant_status="failed"
+          variant_details="missing output fields"
           append_csv_row \
             "$language" \
             "$variant" \
@@ -417,9 +586,26 @@ for language in $languages; do
           "$major_page_faults" \
           ""
       done
+
+      case "$worker_status" in
+        ok)
+          add_worker_to_var ok_workers "$worker_count"
+          ;;
+        skipped)
+          add_worker_to_var skipped_workers "$worker_count"
+          ;;
+        failed)
+          add_worker_to_var failed_workers "$worker_count"
+          ;;
+      esac
     done
+    if [[ -n "$failed_workers" ]]; then
+      variant_status="failed"
+    fi
+    progress_table_row "$language" "$variant" "$(worker_summary "$ok_workers" "$skipped_workers" "$failed_workers")" "$variant_status" "$variant_details"
   done
 done
 
+echo >&2
 echo "$output_csv"
 echo "$metadata_file"

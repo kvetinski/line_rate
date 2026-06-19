@@ -32,35 +32,38 @@ Compared with lesson 08, the focus moves from implementation design to measureme
 
 The benchmark still measures exact IPv4 deduplication. Methodology does not make a variant faster; it makes the result easier to reproduce and interpret.
 
+## Environment Checklist
+
+Benchmark results need the machine context that shaped them:
+
+```text
+Machine:
+- CPU model:
+- physical cores / logical threads:
+- RAM:
+- disk model:
+- filesystem:
+- OS and kernel:
+- CPU governor:
+- bare metal / VM / container:
+- thermal constraints:
+- NUMA topology, if relevant:
+```
+
+LineRate writes a `*.metadata.txt` sidecar for each benchmark CSV with git state, Go/Rust versions, build flags, OS/kernel, CPU model, logical CPU count, memory, input bytes, dataset settings, cache mode, variants, workers, repetitions, and estimated bitmap peak memory.
+
+Some details still require manual notes: disk model, filesystem, CPU governor, thermal behavior, and whether the run happened on bare metal, in a VM, or in a container. The longer checklist lives in [docs/benchmark_methodology.md](../docs/benchmark_methodology.md).
+
 ## Expected Output
 
-Dataset generation prints key/value fields and writes a metadata sidecar:
+Benchmark runs print a compact plan, machine preflight table, run progress table, final `Results` table, and artifact paths. The CSV contains the full matrix behind that summary:
 
 ```text
-output=...
-metadata=...
-target_bytes=...
-written_bytes=...
-requested_unique=...
-actual_unique=...
-status=ok
+timestamp,cache_mode,language,variant,workers,run,status,exit_code,file_bytes,unique,duration_ms,parse_collect_ms,merge_count_ms,throughput_gb_s,peak_rss_kib,minor_page_faults,major_page_faults,error
+2026-06-17T04:08:52Z,warm,rust,local-hashset,1,1,ok,0,1080,5,0,0,0,0.0061,12345,10,0,
 ```
 
-Benchmark runs print:
-
-```text
-results/bench_warm_<timestamp>.csv
-results/bench_warm_<timestamp>.metadata.txt
-```
-
-An abbreviated successful CSV row looks like:
-
-```text
-timestamp,cache_mode,language,variant,workers,run,status,file_bytes,unique,duration_ms,throughput_gb_s
-2026-06-17T04:08:52Z,warm,rust,local-hashset,1,1,ok,1080,5,0,0.0061
-```
-
-Newer rows also include phase timing, peak RSS, minor page faults, major page faults, exit code, and error text. Failed runs stay in the CSV with `status=failed` so the matrix does not silently hide broken configurations.
+Rows can also have `status=skipped` or `status=failed`. Those rows stay in the CSV with an error message so unsuitable worker counts and broken configurations are visible instead of silently disappearing.
 
 ## Bottleneck
 
@@ -86,9 +89,11 @@ Avoid summarizing warm and cold results together unless the comparison is explic
 
 Use median throughput as the headline for repeated runs. Best observed throughput is useful as an upper bound, but it is not sufficient on its own.
 
+Go/Rust differences are measurement questions, not final explanations. A language gap can come from allocator behavior, bounds checks, hash map implementation, goroutine versus thread scheduling, atomics and generated code, mmap wrapper overhead, parser details, or different optimization opportunities in the surrounding code.
+
 ## Why This Matters
 
-The goal is not a one-off leaderboard. The goal is a repeatable lab where someone can inspect the data, rerun the scripts, and understand why one design wins for one workload.
+The goal is not a one-off leaderboard. The goal is a repeatable lab with inspectable data, rerunnable scripts, and enough context to explain why one design wins for one workload.
 
 ## Takeaway
 

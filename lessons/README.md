@@ -19,6 +19,27 @@ Every lesson has runnable Go and Rust source under `implementations/`.
 | 09 | Methodology | Make claims reproducible | Cache mode, metadata, and failed rows matter |
 | 10 | Choosing the design | Match workload shape to representation | No variant wins every workload |
 
+## Pipeline Map
+
+The whole project changes one processing path a piece at a time:
+
+```text
+read lines -> buffer -> mmap -> byte parser -> worker chunks -> local state -> merge -> count
+```
+
+| Pipeline Stage | Lesson | What Changes |
+|---|---|---|
+| `read lines` | 01 | Establish the exact unique-count behavior with obvious line-oriented code |
+| `buffer` | 02 | Reduce read-boundary overhead while keeping the same record model |
+| `mmap` | 03 | Treat the file as one byte slice and make chunking possible |
+| `byte parser` | 04 | Parse IPv4 addresses directly from bytes without strings |
+| `worker chunks` | 05, 08 | Split newline-aligned byte ranges and measure scaling |
+| `local state` | 05, 06, 07 | Compare shared atomics, worker-local bitmaps, and worker-local sets |
+| `merge` | 06, 07 | Combine worker-local state and expose merge/memory cost |
+| `count` | 05, 06, 07 | Return the exact unique count from the chosen representation |
+
+This map is also a debugging guide. If a result looks surprising, ask which stage changed and which stages stayed fixed.
+
 ## Reading Order
 
 1. [Naive Line Reading](01-naive-readline.md)
@@ -38,7 +59,7 @@ The lessons use both Go and Rust to show how file access, parsing, memory layout
 
 The `DATASET_GB=0.000001` commands in lessons are smoke tests. They prove the step runs and returns the right unique count, but their throughput is not meaningful.
 
-Performance claims come from the tracked curated CSVs and charts under [results/](../results/). When a lesson cites an observed result, treat it as evidence for that machine, dataset, cache mode, and worker matrix, not as a universal ranking.
+Performance claims come from the tracked curated CSVs and charts under [results/](../results/). Observed results are scoped to that machine, dataset, cache mode, and worker matrix; they are not universal rankings.
 
 ## Reasoning Pattern
 
@@ -52,8 +73,10 @@ Most lessons use the same structure:
 
 ## Code Copy Policy
 
-Tutorial step code is intentionally duplicated under `implementations/go/stepXX-*` and `implementations/rust/stepXX-*`. Each folder is a frozen snapshot of one idea so readers can open a step and run it without checking out old commits or mentally undoing later optimizations.
+Tutorial step code is intentionally duplicated under `implementations/go/stepXX-*` and `implementations/rust/stepXX-*`. Each folder is a frozen snapshot of one idea, runnable without checking out old commits or mentally undoing later optimizations.
 
-The benchmark implementations under `implementations/go/benchmark` and `implementations/rust/benchmark` are the maintained final variants. Drift is guarded by `make test`, shared parser golden cases, and the all-step smoke test. When a correctness bug is fixed in shared behavior, update the affected tutorial copy deliberately rather than hiding it behind an abstraction that makes the lesson harder to read.
+The benchmark implementations under `implementations/go/benchmark` and `implementations/rust/benchmark` are the maintained final variants. Drift is guarded by `make test`, shared parser golden cases, and the all-step smoke test. Correctness fixes in shared behavior are applied deliberately to affected tutorial copies rather than hidden behind abstractions that make the lesson harder to read.
 
-Local step READMEs are intentionally omitted for now. The lesson files are the canonical guide; add per-step READMEs only if readers start navigating directly into step folders without the lesson context.
+The lesson files are the canonical guide for each step. Step folders stay focused on runnable source.
+
+For a folder-by-folder source map, see the [implementation guide](../implementations/README.md).

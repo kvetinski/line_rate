@@ -190,8 +190,8 @@ def render_best_throughput(points: list[Point]) -> str:
     scale_max = nice_ceiling(max_value)
 
     parts = svg_header(width, height)
-    parts.append(title("Best Local-Hashset Throughput", 34, 42))
-    parts.append(subtitle("Best observed run per language and dataset", 34, 66))
+    parts.append(title("Historical Local-Hashset Throughput", 34, 42))
+    parts.append(subtitle("Best observed historical row per language and dataset", 34, 66))
     parts.extend(legend(width - 205, 34))
     parts.extend(y_axis(margin_left, margin_top, plot_width, plot_height, scale_max))
 
@@ -249,7 +249,7 @@ def render_worker_scaling(points: list[Point]) -> str:
 
     parts = svg_header(width, height)
     parts.append(title("Worker Scaling", 34, 42))
-    parts.append(subtitle("Best throughput by worker count for local-hashset", 34, 66))
+    parts.append(subtitle("Best observed historical row by worker count for local-hashset", 34, 66))
     parts.extend(legend(width - 205, 34))
 
     colors = {"rust": RUST, "go": GO}
@@ -310,7 +310,7 @@ def render_variant_best_throughput(points: list[Point]) -> str:
 
     parts = svg_header(width, height)
     parts.append(title("High-Cardinality Variant Comparison", 34, 42))
-    parts.append(subtitle("Best observed throughput by variant and language", 34, 66))
+    parts.append(subtitle("Best observed historical row by variant and language", 34, 66))
     parts.extend(legend(width - 205, 34))
     parts.extend(y_axis(margin_left, margin_top, plot_width, plot_height, scale_max))
 
@@ -454,12 +454,22 @@ def text(value: str, x: float, y: float, size: int, anchor: str, color: str, bol
 
 def bar_value_label(value: str, x: float, y: float, bar_height: float, size: int = 11) -> str:
     label_y = y + bar_height / 2
-    color = "#ffffff" if bar_height >= 24 else TEXT
+    fitted_size = fitted_label_size(value, bar_height, preferred=size)
     return (
-        f'<text x="{x:.1f}" y="{label_y:.1f}" font-size="{size}" font-weight="700" '
-        f'text-anchor="middle" dominant-baseline="middle" fill="{color}" '
+        f'<text x="{x:.1f}" y="{label_y:.1f}" font-size="{fitted_size}" font-weight="700" '
+        f'text-anchor="middle" dominant-baseline="middle" fill="#111827" '
         f'transform="rotate(-90 {x:.1f} {label_y:.1f})">{escape(value)}</text>'
     )
+
+
+def fitted_label_size(value: str, bar_height: float, preferred: int) -> int:
+    if not value:
+        return preferred
+    estimated_width_per_px = 0.58 * len(value)
+    if estimated_width_per_px <= 0:
+        return preferred
+    max_size = int(max(6, (bar_height - 6) / estimated_width_per_px))
+    return max(6, min(preferred, max_size))
 
 
 def axis_label(value: str, x: float, y: float, rotate: int | None = None) -> str:

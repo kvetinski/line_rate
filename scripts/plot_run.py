@@ -134,7 +134,7 @@ def render_chart(points: list[Point]) -> str:
                     f'<rect x="{x - bar_width / 2:.1f}" y="{y:.1f}" width="{bar_width:.1f}" '
                     f'height="{bar_height:.1f}" rx="4" fill="{color}"/>'
                 )
-                parts.append(bar_value_label(f"{point.throughput:.4f}", x, y, bar_height))
+                parts.append(bar_value_label(format_bar_value(point.throughput), x, y, bar_height))
 
         parts.append(
             text(
@@ -202,12 +202,30 @@ def text(value: str, x: float, y: float, size: int, anchor: str, fill: str, bold
 
 def bar_value_label(value: str, x: float, y: float, bar_height: float) -> str:
     label_y = y + bar_height / 2
-    fill = "#ffffff" if bar_height >= 24 else TEXT
+    size = fitted_label_size(value, bar_height, preferred=10)
     return (
-        f'<text x="{x:.1f}" y="{label_y:.1f}" font-size="10" font-weight="700" '
-        f'text-anchor="middle" dominant-baseline="middle" fill="{fill}" '
+        f'<text x="{x:.1f}" y="{label_y:.1f}" font-size="{size}" font-weight="700" '
+        f'text-anchor="middle" dominant-baseline="middle" fill="#111827" '
         f'transform="rotate(-90 {x:.1f} {label_y:.1f})">{escape(value)}</text>'
     )
+
+
+def format_bar_value(value: float) -> str:
+    if value < 0.01:
+        return "0"
+    if value < 10:
+        return f"{value:.2f}"
+    return f"{value:.1f}"
+
+
+def fitted_label_size(value: str, bar_height: float, preferred: int) -> int:
+    if not value:
+        return preferred
+    estimated_width_per_px = 0.58 * len(value)
+    if estimated_width_per_px <= 0:
+        return preferred
+    max_size = int(max(6, (bar_height - 6) / estimated_width_per_px))
+    return max(6, min(preferred, max_size))
 
 
 def line(x1: float, y1: float, x2: float, y2: float, stroke: str) -> str:

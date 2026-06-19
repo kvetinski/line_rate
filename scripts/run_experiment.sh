@@ -250,7 +250,7 @@ elif (( step_mode == 1 )); then
 elif [[ "$dataset_gb" != "unknown" ]] && number_le "$dataset_gb" "0.001"; then
   workers="1"
 else
-  workers="2 4 8 16 24 32"
+  workers="1 2 4 8 16 24 32"
 fi
 
 if [[ -n "$reps_override" ]]; then
@@ -258,6 +258,8 @@ if [[ -n "$reps_override" ]]; then
 elif (( step_mode == 1 )); then
   repetitions="1"
 elif [[ "$dataset_gb" != "unknown" ]] && number_le "$dataset_gb" "0.001"; then
+  repetitions="1"
+elif [[ "$canonical_approach" == "full" && "$dataset_gb" != "unknown" ]] && number_le "$dataset_gb" "0.01"; then
   repetitions="1"
 else
   repetitions="3"
@@ -277,9 +279,12 @@ print_row "approach" "$canonical_approach" "${variants:-$step_name}"
 print_row "workers" "$workers" "chosen automatically unless WORKERS is set"
 print_row "repetitions" "$repetitions" "chosen automatically unless RUN_REPS is set"
 print_row "mode" "$mode" "benchmark cache mode"
+if (( check_bitmap == 1 )); then
+  print_row "bitmap workers" "auto-limited" "unsafe local-bitmap rows are skipped per worker"
+fi
 
 CHECK_DISK_GIB="$required_disk_gib" \
-CHECK_BITMAP="$check_bitmap" \
+CHECK_BITMAP="0" \
 CHECK_BITMAP_WORKERS="$(max_worker_count)" \
 "$repo_root/scripts/check_machine.sh" custom
 
@@ -333,30 +338,32 @@ if (( step_mode == 1 )); then
   print_row "run step" "ok" "${result_csv#$repo_root/}"
 else
   run_quiet "build binaries" "$repo_root/scripts/build.sh"
+  bench_log="$run_dir/benchmark.log"
+  bench_paths="$run_dir/benchmark.paths"
   set +e
-  bench_output="$(
-    LANGUAGES="$languages" \
-    VARIANTS="$variants" \
-    WORKERS="$workers" \
-    DATA_SIZE_GB="$dataset_gb" \
-    DATA_UNIQUE="$dataset_unique" \
-    DATA_SEED="$dataset_seed" \
-    DATA_DISTRIBUTION="$dataset_distribution" \
-    "$repo_root/scripts/bench_matrix.sh" "$dataset_file" "$repetitions" "$mode" 2>&1
-  )"
+  LANGUAGES="$languages" \
+  VARIANTS="$variants" \
+  WORKERS="$workers" \
+  DATA_SIZE_GB="$dataset_gb" \
+  DATA_UNIQUE="$dataset_unique" \
+  DATA_SEED="$dataset_seed" \
+  DATA_DISTRIBUTION="$dataset_distribution" \
+  "$repo_root/scripts/bench_matrix.sh" "$dataset_file" "$repetitions" "$mode" > "$bench_paths" 2> >(tee "$bench_log" >&2)
   bench_exit=$?
   set -e
   if (( bench_exit != 0 )); then
     print_row "benchmark" "failed" "$approach"
     echo
-    echo "$bench_output"
+    cat "$bench_paths"
+    cat "$bench_log"
     exit "$bench_exit"
   fi
-  result_csv="$(printf '%s\n' "$bench_output" | awk '/\.csv$/ { print; exit }')"
-  metadata_file="$(printf '%s\n' "$bench_output" | awk '/\.metadata\.txt$/ { print; exit }')"
+  result_csv="$(awk '/\.csv$/ { print; exit }' "$bench_paths")"
+  metadata_file="$(awk '/\.metadata\.txt$/ { print; exit }' "$bench_paths")"
   [[ -n "$result_csv" && -f "$result_csv" ]] || {
     print_row "benchmark" "failed" "CSV path not found"
-    echo "$bench_output"
+    cat "$bench_paths"
+    cat "$bench_log"
     exit 1
   }
   print_row "benchmark" "ok" "${result_csv#$repo_root/}"

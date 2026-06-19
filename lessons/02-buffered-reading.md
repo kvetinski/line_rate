@@ -4,7 +4,13 @@
 
 Buffered reading improves on naive line reading by reducing read syscall overhead. Instead of asking the OS for tiny pieces repeatedly, the program reads larger blocks and then splits them into lines.
 
-## What Changes
+## Mental Model
+
+The algorithm is still line-oriented, but the boundary between the program and the OS is crossed less often. The buffer is a staging area: the OS fills it in larger chunks, and user code consumes records from it.
+
+This step asks whether read-boundary overhead matters before changing the parser or data structure.
+
+## What Changed
 
 Compared with lesson 01, the program keeps the same line-oriented algorithm but gives the runtime a larger buffer. This is the first optimization: fewer crossings between user code and the OS.
 
@@ -20,12 +26,14 @@ make run DATASET_GB=0.000001 APPROACH=step-02-buffered
 
 ## Expected Output
 
-Example captured on this machine:
+Look for the final `Results` table. The timings vary by machine and are noisy on a smoke-sized file:
 
-| Lang | Step | Status | Unique | ms | GiB/s |
-|---|---|---|---:|---:|---:|
-| rust | step02-buffered | ok | 5 | 0 | 0.0381 |
-| go | step02-buffered | ok | 5 | 0 | 0.0578 |
+```text
+Lang   Approach                     Workers Runs Median ms  Median GiB/s Best GiB/s   Unique
+------ ---------------------------- ------- ---- --------- ------------- ---------- --------
+go     step02-buffered                    1    1         0        varies     varies        5
+rust   step02-buffered                    1    1         0        varies     varies        5
+```
 
 ## Bottleneck
 

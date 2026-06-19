@@ -149,16 +149,16 @@ fi
 
 bitmap_peak_bytes=$(((check_bitmap_workers + 1) * 512 * 1024 * 1024))
 bitmap_peak_kib=$((bitmap_peak_bytes / 1024))
-bitmap_detail="local-bitmap at ${check_bitmap_workers} workers estimates $(format_gib_from_bytes "$bitmap_peak_bytes") GiB peak"
+bitmap_detail="local-bitmap at ${check_bitmap_workers} workers would need about $(format_gib_from_bytes "$bitmap_peak_bytes") GiB peak"
 if [[ "$check_bitmap" == "1" ]]; then
   if (( mem_available_kib > 0 && bitmap_peak_kib > mem_available_kib )); then
     mark_fail
-    print_row "bitmap memory" "failed" "$bitmap_detail"
+    print_row "bitmap estimate" "failed" "strict check: $bitmap_detail"
   else
-    print_row "bitmap memory" "ok" "$bitmap_detail"
+    print_row "bitmap estimate" "ok" "strict check: $bitmap_detail"
   fi
 else
-  print_row "bitmap memory" "info" "$bitmap_detail; set CHECK_BITMAP=1 to enforce"
+  print_row "bitmap estimate" "info" "estimate only: $bitmap_detail; make run skips unsafe local-bitmap rows"
 fi
 
 for chart_csv in \

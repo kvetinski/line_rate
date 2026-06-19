@@ -135,11 +135,11 @@ Cold-cache mode drops Linux page cache before each run:
 make run DATASET_GB=1 APPROACH=step-07-local-hashset BENCH_MODE=cold RUN_REPS=3
 ```
 
-This requires `sudo` or root because it writes to `/proc/sys/vm/drop_caches`. Use it only when you intentionally want disk and page-fault behavior in the measurement.
+This requires `sudo` or root because it writes to `/proc/sys/vm/drop_caches`. It is appropriate for measurements that intentionally include disk and page-fault behavior.
 
 ## Matrix Controls
 
-The default benchmark matrix runs both languages with `local-hashset` and workers `2 4 8 16 24 32`. Smoke-sized tutorial checks still use one worker because their throughput is not meaningful.
+The default benchmark matrix runs both languages with `local-hashset` and workers `1 2 4 8 16 24 32`. Smoke-sized tutorial checks still use one worker because their throughput is not meaningful.
 
 ```bash
 make run DATASET_GB=1 APPROACH=step-07-local-hashset RUN_REPS=3
@@ -148,7 +148,7 @@ make run DATASET_GB=1 APPROACH=step-07-local-hashset RUN_REPS=3
 Worker counts can be configured without naming a dataset file:
 
 ```bash
-make run DATASET_GB=1 APPROACH=step-08-worker-scaling WORKERS="2 4 8 16 24 32" RUN_REPS=3
+make run DATASET_GB=1 APPROACH=step-08-worker-scaling WORKERS="1 2 4 8 16 24 32" RUN_REPS=3
 ```
 
 The full matrix is also available through Make:
@@ -159,7 +159,7 @@ make run DATASET_GB=1 APPROACH=full RUN_REPS=3
 
 The full matrix is memory-heavy because `local-bitmap` allocates one full IPv4 bitmap per worker plus merge memory. It also includes `streaming-hashset`, a buffered non-mmap comparison variant for cold-cache and page-fault interpretation.
 
-When bitmap variants are requested, `bench_matrix.sh` prints a memory preflight estimate before running. `atomic-bitmap` uses about 512 MiB. `local-bitmap` uses about `(workers + 1) * 512 MiB` at peak because worker-local bitmaps and the merged bitmap coexist. If the estimate exceeds Linux `MemAvailable`, the script exits before starting the matrix; set `ALLOW_UNSAFE_MEMORY=1` only when you intentionally want to risk swapping or OOM.
+When bitmap variants are requested, the benchmark matrix prints a memory preflight estimate before running. `atomic-bitmap` uses about 512 MiB. `local-bitmap` uses about `(workers + 1) * 512 MiB` at peak because worker-local bitmaps and the merged bitmap coexist. Worker counts whose estimated local-bitmap peak exceeds Linux `MemAvailable` are recorded as skipped rows unless `ALLOW_UNSAFE_MEMORY=1` is set, which permits swapping or OOM risk.
 
 The scripts also fail early for common setup mistakes: missing chart CSVs, unsupported cold-cache/perf platforms, missing `perf`, missing `sudo` for cache dropping, and very low output disk space. The dataset generator checks free space before writing large files.
 
@@ -191,7 +191,7 @@ Summaries use median throughput as the headline for each language/variant and pr
 
 Avoid summarizing warm and cold results together unless the comparison is explicitly about cache state.
 
-For larger repetition counts, include p95 or p99 latency/throughput only when the sample size is large enough to make those percentiles meaningful. With three to five repetitions, median plus raw rows is usually more honest.
+P95 or p99 latency/throughput becomes useful only with enough repetitions to make those percentiles meaningful. With three to five repetitions, median plus raw rows is usually more honest.
 
 ## Perf Counters
 

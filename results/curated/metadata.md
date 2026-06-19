@@ -1,6 +1,8 @@
 # Curated Result Metadata
 
-The curated CSVs in this directory were extracted from benchmark runs collected on 2026-06-10.
+The curated CSVs in this directory were extracted from benchmark runs collected on 2026-06-10. They are intentionally kept as historical evidence for the public charts.
+
+They are useful for studying trends and tradeoffs from that benchmark pass. Fresh `make run` output is the reproducible measurement source for the local machine.
 
 ## Machine Snapshot
 

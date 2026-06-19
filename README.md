@@ -1,8 +1,15 @@
 # LineRate
 
+[![CI](https://github.com/kvetinski/line_rate/actions/workflows/ci.yml/badge.svg)](https://github.com/kvetinski/line_rate/actions/workflows/ci.yml)
+![Go](https://img.shields.io/badge/Go-1.23%2B-00ADD8?logo=go&logoColor=white)
+![Rust](https://img.shields.io/badge/Rust-stable-000000?logo=rust&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 LineRate is a tutorial-first systems performance lab for one simple problem:
 
 > Given a huge file with one IPv4 address per line, count the unique addresses as fast as possible.
+
+Linux-first: benchmark automation uses `mmap`, `/proc` resource counters, `perf`, and optional page-cache controls.
 
 The project walks from naive line reading to mmap, zero-allocation parsing, atomics, thread-local state, and low-cardinality data structures in both Go and Rust. Each step shows how memory layout, synchronization, parsing, and data shape change throughput.
 
@@ -14,9 +21,11 @@ In the tracked 100 GiB preloaded run with 1100 unique IPs, `local-hashset` reach
 
 The high-cardinality chart shows the other side of the tradeoff: when uniqueness rises, bitmap variants become competitive because their fixed address-space representation starts to pay for itself.
 
+LineRate is not a universal Go versus Rust contest. A gap between the two implementations is an investigation lead: allocator behavior, bounds-check elimination, hash map layout, goroutine versus thread scheduling, atomic codegen, mmap wrapper overhead, and parser details can all move a result.
+
 ## Current Results
 
-These charts are generated from tracked curated CSVs in `results/curated/`, so they can be regenerated from a fresh clone with `make charts`.
+These charts are generated from tracked historical curated CSVs in `results/curated/`, so they can be regenerated from a fresh clone with `make charts`. They are upper-bound snapshots from this machine, dataset shape, and original benchmark pass. Fresh local measurements come from `make run`, and repeated local runs use median throughput as the headline.
 
 ![Best local-hashset throughput](results/charts/local_hashset_best_throughput.svg)
 
@@ -27,6 +36,14 @@ These charts are generated from tracked curated CSVs in `results/curated/`, so t
 See [results/README.md](results/README.md) for datasets, constraints, caveats, and CSV provenance.
 
 ## Lessons
+
+The lessons follow one pipeline and change it one stage at a time:
+
+```text
+read lines -> buffer -> mmap -> byte parser -> worker chunks -> local state -> merge -> count
+```
+
+See the [Lessons pipeline map](lessons/README.md#pipeline-map) for how each stage maps to the tutorial.
 
 1. [Naive Line Reading](lessons/01-naive-readline.md)
 2. [Buffered Reading](lessons/02-buffered-reading.md)
@@ -75,7 +92,7 @@ make run DATASET_GB=1 APPROACH=step-07-local-hashset
 
 The runner checks the machine first. If disk, tools, OS, or memory checks fail, it prints the failed checks as a table and stops. If checks pass, it prints a run plan, runs the test suite quietly, generates missing data, validates the dataset, builds binaries, runs the benchmark, prints a compact summary, and links to a chart for that run.
 
-`APPROACH` selects the lesson implementation or benchmark method. Dataset cardinality is chosen automatically from the selected approach and dataset size; override it with `DATASET_UNIQUE=...` only when you intentionally want a specific workload shape.
+`APPROACH` selects the lesson implementation or benchmark method. Dataset cardinality is chosen automatically from the selected approach and dataset size; `DATASET_UNIQUE=...` is available for deliberate workload-shape experiments.
 
 Dataset inputs:
 
@@ -100,7 +117,7 @@ Approaches:
 | `step-08-worker-scaling` | lesson 08 worker matrix |
 | `full` | all benchmark variants |
 
-The runner picks repetitions and worker counts automatically from the dataset and approach. Benchmark runs sweep `2 4 8 16 24 32` workers when that is suitable; smoke-sized tutorial checks use one worker. Override with `RUN_REPS=...` or `WORKERS="1 2 4"` only when you need a custom experiment.
+The runner picks repetitions and worker counts automatically from the dataset and approach. Benchmark runs sweep `1 2 4 8 16 24 32` workers when that is suitable; smoke-sized tutorial checks use one worker. Memory-heavy local-bitmap rows that are unsafe for the current machine are recorded as skipped rows instead of stopping safe variants. `RUN_REPS=...` and `WORKERS="1 2 4"` are available for custom experiments.
 
 Run the first lesson on a smoke-sized dataset:
 
@@ -126,11 +143,13 @@ Build the final benchmark binaries:
 make build
 ```
 
-Run all benchmark variants when you intentionally want the memory-heavy bitmap variants too:
+Run all benchmark variants for a visual full-matrix demo, including memory-heavy bitmap variants:
 
 ```bash
-make run DATASET_GB=1 APPROACH=full
+make run DATASET_GB=0.01 APPROACH=full
 ```
+
+`full` includes every benchmark variant, so it is wider and slower than a single-approach run. At `DATASET_GB=0.01`, the runner keeps the full worker sweep for a useful visual chart but automatically uses one repetition to keep the demo quick. It also includes `local-bitmap`, which can allocate roughly `(workers + 1) * 512 MiB` per process. The runner auto-limits unsafe local-bitmap worker rows and reports them as skipped. `DATASET_GB=1` or larger is better reserved for a more serious full matrix.
 
 ## Test And Reproduce
 
@@ -140,7 +159,7 @@ Run the full verification path:
 make verify
 ```
 
-That target checks the local machine, runs the benchmark/tool/lesson tests, regenerates SVG charts from tracked curated CSVs, and checks that `results/charts/` did not drift. Passing commands print a compact status table; detailed command output is shown only when something fails.
+That target checks the local machine, runs the benchmark/tool/lesson tests, and verifies that SVG chart generation is deterministic from the current working tree. Passing commands print a compact status table; detailed command output is shown only when something fails.
 
 The same checks can be run manually:
 
@@ -150,6 +169,8 @@ make charts
 git diff --exit-code -- results/charts
 ```
 
+The explicit `git diff` check verifies that committed chart files are up to date.
+
 Check the machine before larger dataset tiers:
 
 ```bash
@@ -158,7 +179,7 @@ make check-machine CHECK_TIER=stable
 make check-machine CHECK_TIER=published
 ```
 
-`check-machine` verifies the Linux environment, required tools, free disk for the selected tier, available memory, and tracked chart CSV inputs. Bitmap memory can be enforced explicitly:
+`check-machine` verifies the Linux environment, required tools, free disk for the selected tier, available memory, and tracked chart CSV inputs. The bitmap line is an estimate by default; normal `make run` skips unsafe local-bitmap worker rows automatically. Strict bitmap memory enforcement is available explicitly:
 
 ```bash
 make check-machine CHECK_TIER=stable CHECK_BITMAP=1 CHECK_BITMAP_WORKERS=32
@@ -232,7 +253,7 @@ LineRate is a benchmark and tutorial, not a production IP-processing library:
 
 ## Repo Map
 
-- `implementations/`: runnable Go and Rust code for every lesson plus the final benchmark binaries.
+- `implementations/`: [runnable Go and Rust code](implementations/README.md) for every lesson plus the final benchmark binaries.
 - `lessons/`: the tutorial narrative.
 - `tools/generator/`: deterministic dataset generator.
 - `tools/validator/`: reference validator.

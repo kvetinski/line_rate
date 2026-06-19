@@ -185,9 +185,9 @@ def render_summary(
         lines.extend(["", "## Speedup Ratios", "", *ratios])
 
     if failed_rows:
-        lines.extend(["", "## Failed Rows", ""])
+        lines.extend(["", "## Skipped Or Failed Rows", ""])
         lines.append(
-            f"{len(failed_rows)} benchmark row(s) failed and were excluded from the summary table."
+            f"{len(failed_rows)} benchmark row(s) were skipped or failed and were excluded from the summary table."
         )
         lines.extend(
             [
@@ -236,7 +236,7 @@ def render_plain_summary(
         lines.append("No successful benchmark rows found.")
 
     if failed_rows:
-        lines.extend(["", "Failed rows"])
+        lines.extend(["", "Skipped or failed rows"])
         lines.append(
             f"{'Lang':<6} {'Approach':<28} {'Workers':>7} {'Run':>4} {'Exit':>5} Error"
         )

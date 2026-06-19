@@ -12,7 +12,13 @@ LineRate only accepts decimal IPv4 lines:
 8.8.8.8
 ```
 
-## What Changes
+## Mental Model
+
+The input contract is narrow: ASCII decimal IPv4, one address per line. Because the format is narrow, parsing can be a small byte-state machine instead of a general address parser.
+
+The goal is not clever parsing for its own sake. The goal is to remove repeated work that the dataset does not require.
+
+## What Changed
 
 Compared with lesson 03, the input path is still mmap, but parsing no longer creates strings or calls a general-purpose IP parser. The hot path now consumes bytes and produces a `u32`-style address value directly.
 
@@ -20,14 +26,27 @@ Compared with lesson 03, the input path is still mmap, but parsing no longer cre
 
 This step is still single-threaded. It removes parser overhead, but it does not yet expose multiple cores or change the dedup data structure.
 
-## Hot Path Shape
+## Annotated Hot Path
 
-The parser follows a narrow contract:
+The parser consumes ASCII digits directly from the input bytes:
 
 ```rust
-// consume ASCII digits directly
-// reject octets above 255
-// combine four octets into one u32 key
+let mut value = 0u32;
+
+while pos < line.len() {
+    match line[pos] {
+        b'0'..=b'9' => {
+            value = value * 10 + u32::from(line[pos] - b'0');
+            if value > 255 {
+                return None;
+            }
+            pos += 1;
+        }
+        _ => break,
+    }
+}
+
+ip = (ip << 8) | value;
 ```
 
 The important part is not clever syntax. The important part is avoiding `String` allocation and avoiding a parser that accepts formats this benchmark does not need.
@@ -40,12 +59,14 @@ make run DATASET_GB=0.000001 APPROACH=step-04-byte-parser
 
 ## Expected Output
 
-Example captured on this machine:
+Look for the final `Results` table:
 
-| Lang | Step | Status | Unique | ms | GiB/s |
-|---|---|---|---:|---:|---:|
-| rust | step04-byte-parser | ok | 5 | 0 | 0.2207 |
-| go | step04-byte-parser | ok | 5 | 0 | 0.1863 |
+```text
+Lang   Approach                     Workers Runs Median ms  Median GiB/s Best GiB/s   Unique
+------ ---------------------------- ------- ---- --------- ------------- ---------- --------
+go     step04-byte-parser                 1    1         0        varies     varies        5
+rust   step04-byte-parser                 1    1         0        varies     varies        5
+```
 
 ## Bottleneck
 
