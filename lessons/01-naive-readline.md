@@ -32,19 +32,21 @@ There is no special memory layout, no custom parser, and no parallelism. The res
 ## Run It
 
 ```bash
-make run DATASET_GB=0.000001 APPROACH=step-01-naive
+make tutorial DATASET_GB=0.000001 STEP=step-01-naive
 ```
 
 ## Expected Output
 
-The exact throughput is not meaningful on the smoke-sized file. Look for the final `Results` table:
+The exact throughput is not meaningful on the smoke-sized file. Check that
+both languages report the validator's expected count of five. For a faster
+whole-program correctness tour, use `make smoke`.
 
 ```text
-Lang   Approach                     Workers Runs Median ms  Median GiB/s Best GiB/s   Unique
------- ---------------------------- ------- ---- --------- ------------- ---------- --------
-go     step01-naive                       1    1         0        varies     varies        5
-rust   step01-naive                       1    1         0        varies     varies        5
+go   step01-naive   unique=5
+rust step01-naive   unique=5
 ```
+
+Tiny tutorial timings are local diagnostics, not publishable evidence.
 
 ## Bottleneck
 
@@ -56,7 +58,9 @@ Naive line reading often pays for:
 - general-purpose IP parsing
 - hash table growth without sizing
 
-For small files, that cost may not matter. For 70 GiB to 200 GiB files, repeated allocation and string parsing become part of the benchmark rather than just implementation details.
+For small files, that cost may not matter. For very large files, repeated
+allocation and string parsing become part of the experiment rather than just
+implementation details.
 
 ## How To Confirm The Bottleneck
 
@@ -73,11 +77,17 @@ Useful evidence for this step:
 
 ## Result Caveat
 
-Tiny-file throughput is for correctness and smoke testing, not performance comparison. Use 1 GiB or larger inputs before treating timing as evidence.
+Tiny-file throughput is for correctness and smoke testing, not performance
+comparison. Use the versioned benchmark path and its evidence policy before
+treating any timing as a claim.
 
 ## Why This Matters
 
-The naive version teaches the input contract and correctness target. Every later step keeps the same observable behavior while removing one source of avoidable overhead.
+The naive version establishes the unique-count goal on generator-produced
+canonical input. Its standard-library parser has edge semantics that differ
+between languages; lesson 04 introduces the shared strict byte-parser contract
+used by maintained evidence runs. Later steps preserve the count goal while
+removing one source of avoidable overhead.
 
 ## Takeaway
 

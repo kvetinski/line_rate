@@ -2,11 +2,27 @@
 
 These folders are standalone Go modules for the LineRate lesson snapshots and the maintained benchmark binary.
 
-The repository-level runner is the normal entry point:
+The repository-level correctness smoke test is the normal first entry point:
 
 ```bash
-make run DATASET_GB=0.000001 APPROACH=step-01-naive
+make smoke
 ```
+
+It compares maintained Go and Rust variants with validator results on tiny deterministic inputs; its timing is not performance evidence.
+
+To run a Go tutorial snapshot through the repository execution path:
+
+```bash
+make tutorial DATASET_GB=0.000001 STEP=step-01-naive
+```
+
+Lessons 01–04 are execution demonstrations, not publishable benchmark
+evidence. The step folders intentionally duplicate some logic so the tutorial
+progression remains visible. The [benchmark](benchmark) module is the
+maintained implementation used by v1 evidence runs and the portable/default
+and optional native-machine build profiles. Repository gates cover formatting,
+`go vet`, unit and randomized tests, race detection, cross-language cases, and
+evidence validation.
 
 The full folder map lives in [implementations/README.md](../README.md).
 

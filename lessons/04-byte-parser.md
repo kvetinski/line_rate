@@ -54,19 +54,19 @@ The important part is not clever syntax. The important part is avoiding `String`
 ## Run It
 
 ```bash
-make run DATASET_GB=0.000001 APPROACH=step-04-byte-parser
+make tutorial DATASET_GB=0.000001 STEP=step-04-byte-parser
 ```
 
 ## Expected Output
 
-Look for the final `Results` table:
+Both implementations must preserve the validator's answer:
 
 ```text
-Lang   Approach                     Workers Runs Median ms  Median GiB/s Best GiB/s   Unique
------- ---------------------------- ------- ---- --------- ------------- ---------- --------
-go     step04-byte-parser                 1    1         0        varies     varies        5
-rust   step04-byte-parser                 1    1         0        varies     varies        5
+go   step04-byte-parser   unique=5
+rust step04-byte-parser   unique=5
 ```
+
+No throughput conclusion is drawn from this tiny input.
 
 ## Bottleneck
 

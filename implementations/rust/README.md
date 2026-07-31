@@ -2,11 +2,29 @@
 
 These folders are standalone Cargo projects for the LineRate lesson snapshots and the maintained benchmark binary.
 
-The repository-level runner is the normal entry point:
+The repository-level correctness smoke test is the normal first entry point:
 
 ```bash
-make run DATASET_GB=0.000001 APPROACH=step-01-naive
+make smoke
 ```
+
+It compares maintained Rust and Go variants with validator results on tiny deterministic inputs; its timing is not performance evidence.
+
+To run a Rust tutorial snapshot through the repository execution path:
+
+```bash
+make tutorial DATASET_GB=0.000001 STEP=step-01-naive
+```
+
+Lessons 01–04 are execution demonstrations, not publishable benchmark
+evidence. The step folders intentionally duplicate some logic so the tutorial
+progression remains visible. The [benchmark](benchmark) crate is the maintained
+implementation used by v1 evidence runs and the portable/default and optional
+native-machine build profiles. Repository gates cover `rustfmt`, Clippy with
+warnings denied, unit and randomized tests, cross-language cases, and evidence
+validation.
+
+The maintained mmap wrapper keeps its FFI boundary small and documents its mapping-lifetime, zero-length, pointer-validity, and cleanup invariants in the [unsafe-code audit](../../docs/unsafe_code.md).
 
 The full folder map lives in [implementations/README.md](../README.md).
 

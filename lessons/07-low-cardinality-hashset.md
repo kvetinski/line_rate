@@ -5,7 +5,7 @@
 LineRate's most important workload is a huge file with a small number of unique IPs:
 
 ```text
-70 GiB to 200 GiB input
+very large input
 around 1100 unique IPs
 ```
 
@@ -48,30 +48,33 @@ make run DATASET_GB=0.000001 APPROACH=step-07-local-hashset
 
 ## Expected Output
 
-Look for the final `Results` table:
+Both implementations must return the validator's expected count:
 
 ```text
-Lang   Approach                     Workers Runs Median ms  Median GiB/s Best GiB/s   Unique
------- ---------------------------- ------- ---- --------- ------------- ---------- --------
-go     local-hashset                      1    1         0        varies     varies        5
-rust   local-hashset                      1    1         0        varies     varies        5
+go   local-hashset   unique=5
+rust local-hashset   unique=5
 ```
 
 ## Bottleneck
 
 For low-cardinality data, a small thread-local set keeps worker state cache-resident and makes merge cost tiny. The remaining bottleneck is usually scanning/parsing the bytes and feeding memory fast enough.
 
-## Observed Result
+## Historical Observation
 
-On the tracked low-cardinality runs with 1100 unique IPs, `local-hashset` is the main winner:
+> **Historical exploratory evidence with incomplete environment provenance.**
 
-| Dataset | Rust | Go |
-|---|---:|---:|
-| 1 GiB | 2.6794 GiB/s | 1.9640 GiB/s |
-| 10 GiB | 1.9106 GiB/s | 1.6749 GiB/s |
-| 100 GiB, preloaded | 1.6561 GiB/s | 1.4483 GiB/s |
+The retained low-cardinality local-hashset rows show this historical pattern:
 
-The 100 GiB result is labeled preloaded, not fully warm-cache, because the file is larger than RAM on the benchmark machine. See [results/README.md](../results/README.md).
+| Dataset | Rust median GiB/s | Go median GiB/s | n per selected row |
+|---|---:|---:|---:|
+| 1 GiB | 2.6533 | 1.9114 | 3 |
+| 10 GiB | 1.9106 | 1.6749 | 1 |
+| 100 GiB, preloaded | 1.6561 | 1.4483 | 1 |
+
+The 10 GiB and 100 GiB rows have no variability estimate. The 100 GiB file
+could not remain resident on the 15 GiB machine and is only preloaded. Missing
+commit, CPU, kernel, toolchain, and dataset hashes prevent an authoritative
+claim. See [historical result limitations](../results/README.md).
 
 ## How To Confirm The Bottleneck
 
@@ -84,7 +87,9 @@ Useful evidence for this step:
 
 ## Common Wrong Conclusion
 
-"Hash sets are always faster than bitmaps" is wrong. Hash sets win here because the input has low uniqueness; when cardinality rises, bitmap variants can become competitive.
+"Hash sets are always faster than bitmaps" is wrong. Hash sets are a strong
+candidate here because the input has low uniqueness; when cardinality rises,
+bitmap variants can become competitive.
 
 ## Result Caveat
 
@@ -96,7 +101,8 @@ This is the central LineRate lesson: optimization is not just making code lower-
 
 ## Takeaway
 
-For huge low-cardinality files, small local sets beat large universal representations.
+For huge low-cardinality files, test small local sets before paying for a
+universal representation.
 
 Code:
 

@@ -2,13 +2,35 @@
 
 This directory contains runnable snapshots for the LineRate lessons. The lesson files explain the idea; these folders keep the code for that idea easy to inspect and run.
 
-Normal tutorial runs start from the repository root with `make run`:
+For the quickest correctness review, start at the repository root:
 
 ```bash
-make run DATASET_GB=0.000001 APPROACH=step-04-byte-parser
+make smoke
 ```
 
-That path handles dataset generation, validation, machine checks, builds, summaries, and charts. Direct folder runs are useful for source inspection, but they expect an existing input file and bypass the runner's safety checks.
+This uses tiny deterministic workloads, validates their expected cardinality, builds the maintained Go and Rust binaries, and compares representative variants. Its timings are deliberately non-authoritative.
+
+To execute one tutorial snapshot through the repository runner:
+
+```bash
+make tutorial DATASET_GB=0.000001 STEP=step-04-byte-parser
+```
+
+This handles deterministic dataset generation, validation, machine checks, and
+the selected tutorial executable. Lessons 01–04 are execution demonstrations;
+their simple `results.csv` and chart are not versioned benchmark evidence and
+cannot be published.
+
+Maintained benchmark approaches 05–08 and `full` use the v1 evidence path:
+
+```bash
+make run DATASET_GB=0.01 APPROACH=step-07-local-hashset
+```
+
+That path records builds and provenance, raw observations, robust summaries,
+and checksums in an atomic run directory. Direct folder runs remain useful for
+source inspection, but they expect an existing input file and bypass the
+runner's safety, provenance, and publication checks.
 
 ## Folder Map
 
@@ -29,7 +51,17 @@ Lessons [09](../lessons/09-benchmark-methodology.md) and [10](../lessons/10-choo
 
 The `stepXX-*` folders are tutorial snapshots. Some code is duplicated across steps so each step shows exactly what changed without following a shared abstraction across the whole project.
 
-The `benchmark` folders are the maintained final benchmark implementations. They contain the variants used by `make build`, `make run`, chart generation, and the larger result matrix.
+The `benchmark` folders are the maintained final implementations. They contain the variants used by `make build`, `make smoke`, `make run`, and evidence generation. Every successful runner row must match the validator's expected unique count before it can enter a summary.
+
+The repository deliberately keeps each lesson as a standalone Go module or
+Cargo package instead of adding root Go/Cargo workspaces. A root workspace was
+considered, but it would couple tutorial snapshots to one dependency and lock
+file lifecycle and make individual lessons less self-contained. The root
+Makefile still discovers and formats, lints, and tests every module, while
+shared parser cases in `tests/parser_golden.tsv` and the maintained benchmark
+contracts prevent the important behavior from drifting.
+
+Portable builds are the default reproducible profile. The optional native-machine profile is recorded separately and should not be treated as a universally fair language ranking. See the [benchmark protocol](../docs/benchmark_methodology.md) and [evidence policy](../docs/evidence.md).
 
 ## Language Layout
 

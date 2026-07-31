@@ -54,13 +54,12 @@ make run DATASET_GB=0.000001 APPROACH=step-05-atomic-bitmap
 
 ## Expected Output
 
-Look for the final `Results` table. On a smoke-sized file, bitmap initialization dominates and throughput is not meaningful:
+On a smoke-sized file, bitmap initialization dominates. Check only the exact
+count:
 
 ```text
-Lang   Approach                     Workers Runs Median ms  Median GiB/s Best GiB/s   Unique
------- ---------------------------- ------- ---- --------- ------------- ---------- --------
-go     atomic-bitmap                      1    1       varies       0.0000     0.0000        5
-rust   atomic-bitmap                      1    1       varies       0.0000     0.0000        5
+go   atomic-bitmap   unique=5
+rust atomic-bitmap   unique=5
 ```
 
 ## Bottleneck
@@ -73,16 +72,22 @@ Every update is an atomic read-modify-write. On real machines, that can mean:
 
 On low-cardinality files, many repeated IPs revisit the same small region of the bitmap. The operation is logically harmless, but the cache-coherence traffic can still be expensive.
 
-## Observed Result
+## Historical Observation
 
-On the tracked 1 GiB high-cardinality run with 1,000,000 unique IPs, `atomic-bitmap` was the best observed variant:
+> **Historical exploratory evidence with incomplete environment provenance.**
 
-| Language | Workers | Throughput |
-|---|---:|---:|
-| Rust | 16 | 0.9925 GiB/s |
-| Go | 16 | 0.8895 GiB/s |
+In the retained 1 GiB high-cardinality comparison, the single observation for
+the selected atomic-bitmap worker count was higher than the single retained
+observations for the other variants:
 
-That result is intentionally contrasted with the low-cardinality case in lesson 07. See [results/summary_1gb_highcard.md](../results/summary_1gb_highcard.md).
+| Language | Selected workers | n | Observed GiB/s |
+|---|---:|---:|---:|
+| Rust | 16 | 1 | 0.9925 |
+| Go | 16 | 1 | 0.8895 |
+
+With `n=1`, variability is unavailable. The observation motivates the
+cardinality contrast in lesson 07; it does not establish a stable ranking. See
+[the historical summary](../results/summary_1gb_highcard.md).
 
 ## How To Confirm The Bottleneck
 
@@ -99,7 +104,9 @@ Useful evidence for this step:
 
 ## Result Caveat
 
-The production bitmap covers the full IPv4 space and uses about 512 MiB. That fixed cost is visible even on tiny inputs, so tiny-file throughput for this step is not meaningful.
+The full bitmap covers the IPv4 space and uses about 512 MiB. That fixed cost
+is visible even on tiny inputs, so tiny-file throughput for this step is not
+meaningful.
 
 ## Why This Matters
 

@@ -1,77 +1,127 @@
 # Concurrency Notes
 
-LineRate uses the same high-level worker model for all variants: split the mapped file into newline-aligned chunks, process chunks in parallel, then combine results. The important difference is where mutable state lives.
+LineRate uses the same high-level model in Go and Rust:
 
-## Chunking Correctness
+```text
+immutable input
+  -> newline-aligned ranges
+  -> one worker per nonempty range
+  -> shared or worker-owned state
+  -> join
+  -> merge/count
+```
 
-Parallel chunking is correct only if splitting the byte slice preserves the same records a single-threaded scan would see. LineRate treats chunking as a shared contract for all parallel variants.
+The variants differ primarily in where mutable state lives.
 
-The chunker guarantees:
+## Chunking Contract
 
-- the first range starts at byte `0`
-- the final range ends at `data.len()`
-- ranges are contiguous
-- no byte is skipped or duplicated
-- no line is skipped
-- no line is processed by two workers
-- worker starts align to the first full line in the range
-- worker ends stop after a full line
-- final lines without trailing newlines are handled
-- empty input returns zero ranges and therefore zero unique values
-- invalid-line behavior remains the parser's responsibility and is consistent across Go and Rust
+Parallel scanning is correct only if splitting preserves exactly the same
+records as a single scan. The chunker guarantees:
 
-Candidate split points are moved forward to newline boundaries. This can produce fewer ranges than requested workers when the file has fewer lines than workers, preserving record boundaries instead of splitting a line in half.
+- byte ranges cover the input from zero to length;
+- ranges are contiguous and do not overlap;
+- candidate boundaries advance to a newline;
+- no worker starts in the middle of a line;
+- no record is skipped or parsed twice;
+- the final record works without a newline;
+- CRLF remains part of the parser contract;
+- empty input returns zero;
+- more requested workers than records does not change the answer.
 
-The Go and Rust chunk tests cover empty input, zero workers, many workers, line alignment, and no skipped or duplicated bytes.
+The chunker may return fewer ranges than requested workers. Preserving record
+boundaries is more important than creating idle work.
 
-## Atomic Bitmap
+Go and Rust tests cover zero workers, empty input, tiny records, uneven
+boundaries, missing final newline, and worker counts greater than record count.
+`make smoke` adds whole-program comparison with the validator.
 
-The atomic bitmap variant has one shared bitmap for the entire IPv4 address space. Workers parse IP addresses and set bits in that shared bitmap with atomic OR operations.
+## Shared Atomic Bitmap
 
-This is correct because setting a bit is idempotent. If two workers see the same IP, both can attempt to set the same bit and the final bitmap is still correct.
+One bitmap holds one bit for each IPv4 value. Workers update it with atomic OR.
+The operation is idempotent, so duplicate observations remain correct.
 
-The cost is in the hot path:
+Relaxed ordering is sufficient for individual bit updates: no record depends
+on the ordering of another record, and joining workers establishes the point at
+which the final bit pattern is read.
 
-- every update is an atomic read-modify-write
-- heavily repeated IPs can send many workers to the same words
-- cache lines move between cores when ownership changes
-- adding workers can increase contention instead of throughput
+The performance cost can include:
 
-Relaxed ordering is enough for the bitmap update because the benchmark only needs the final bit pattern after workers finish. It does not need cross-thread sequencing for individual IP observations.
+- an atomic read-modify-write per record;
+- cache-line ownership transfer;
+- many workers revisiting the same words for repeated addresses;
+- diminishing or negative worker scaling.
 
-## Thread-Local Bitmap
+Logical independence does not imply hardware independence.
 
-The local bitmap variant gives every worker a private bitmap. Workers write normal non-atomic words while scanning, then the main thread merges all bitmaps with bitwise OR.
+## Worker-Local Bitmap
 
-This removes synchronization from the parsing hot path. The tradeoff is memory footprint and merge bandwidth:
+Each worker writes normal words in a private 512 MiB bitmap. Joining workers
+removes hot-path synchronization, then the main thread ORs every bitmap into a
+final bitmap.
 
-- one full IPv4 bitmap is 512 MiB
-- `N` workers need `N * 512 MiB` before merging
-- the merge phase scans large memory regions
-- low-cardinality inputs waste most of the allocated bitmap
+The trade is explicit:
 
-This variant is useful because it shows a common systems tradeoff: spend memory to remove synchronization.
+```text
+less cache-coherence traffic
+for
+workers * 512 MiB + merge allocation and bandwidth
+```
 
-## Thread-Local Hash Set
+Worker ownership removes data races. It does not remove allocation, zeroing,
+NUMA placement, memory bandwidth, or merge costs.
 
-The local hash set variant also avoids hot-path synchronization, but each worker owns a small set instead of a full bitmap.
+## Worker-Local Hash Set
 
-For low-cardinality data, this matches the shape of the problem. A 70 GB file with roughly 1100 unique IPs does not need a 512 MiB bitmap per worker. It needs a small exact set per worker and a small final merge.
+Each worker inserts parsed values into a private set. After joining, one thread
+merges the sets.
 
-The tradeoff is that hash sets are not always the right answer. For high-cardinality data, a bitmap may have more predictable memory access and lower per-key overhead.
+For low-cardinality input, worker state can remain small and cache-friendly.
+For high-cardinality input, hash-table allocation and pointer-heavy access can
+dominate. The design is workload-sensitive rather than universally faster.
 
-## Worker Scaling
+## Join And Error Propagation
 
-More workers help only until the bottleneck moves somewhere else. For this project, the likely ceilings are:
+Workers return an error containing the byte offset of malformed input. The
+caller joins every worker before reading or merging final state. An invalid
+record fails the observation; partial state never becomes a successful count.
 
-- disk throughput during cold-cache runs
-- page fault handling during mmap cold starts
-- memory bandwidth during warm-cache scans
-- cache-line traffic for the atomic bitmap
-- merge bandwidth for local bitmaps
+The evidence runner separately compares the successful count with the
+validator. A concurrency bug that silently changes the answer becomes
+`correctness_failed`, not a fast row.
 
-The benchmark matrix intentionally tries multiple worker counts. The best result may be below the number of CPU cores, especially when the workload is memory-bound.
+## Race Detection
+
+Go's maintained benchmark and tools run under the race detector in:
+
+```bash
+make race
+```
+
+Rust's ownership rules prevent ordinary data races in local-state variants.
+The atomic variant uses explicit atomic updates, while scoped threads ensure
+input and shared-state borrows cannot outlive the join.
+
+## Scaling Interpretation
+
+More workers can stop helping because of:
+
+- disk bandwidth in cold-dropped runs;
+- page faults during mapped scanning;
+- memory bandwidth in preloaded runs;
+- cache coherence for shared atomics;
+- allocation and merge bandwidth for local bitmaps;
+- scheduling overhead and limited CPU affinity;
+- NUMA placement or cgroup limits.
+
+A worker curve is descriptive of one machine, dataset, build profile, and cache
+mode. The v1 evidence runner records a balanced execution order so worker count
+is not confounded with one fixed time-of-run position.
 
 ## Practical Rule
 
-Worker scaling is a measurement question, not a default. The same code can favor 2 workers, 8 workers, or 32 workers depending on file size, cache state, cardinality, and machine memory bandwidth.
+Treat worker count as an experimental variable. If the unique count changes,
+stop: that is a correctness failure. If throughput flattens, investigate the
+new shared bottleneck before adding more parallelism.
+
+See [Design And Measurement Boundaries](design.md) and [Memory Optimization
+Notes](memory_notes.md).

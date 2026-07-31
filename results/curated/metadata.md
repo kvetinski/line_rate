@@ -1,36 +1,73 @@
-# Curated Result Metadata
+# Historical Curated Metadata
 
-The curated CSVs in this directory were extracted from benchmark runs collected on 2026-06-10. They are intentionally kept as historical evidence for the public charts.
+> **Historical exploratory evidence with incomplete environment provenance.**
 
-They are useful for studying trends and tradeoffs from that benchmark pass. Fresh `make run` output is the reproducible measurement source for the local machine.
+The curated CSVs were collected on 2026-06-10. This file records only what was
+retained or can be stated without invention.
 
-## Machine Snapshot
-
-```text
-CPU threads: 16
-Memory: 15 GiB total, about 5.9 GiB available before benchmark work
-Disk: about 133 GiB free before the 100 GiB run, about 33 GiB free after
-```
-
-## Build And Tooling
+## Retained Machine Snapshot
 
 ```text
-Rust build flags: RUSTFLAGS="-C target-cpu=native"
-Go build mode: go build release-style default binary
-Operating system: Linux
+logical CPU threads: 16
+memory total: 15 GiB
+memory available before benchmark work: about 5.9 GiB
+disk free before the 100 GiB run: about 133 GiB
+disk free after the 100 GiB run: about 33 GiB
+operating-system family: Linux
 ```
 
-The exact git commit, Go version, Rust version, kernel version, CPU model, and full dataset metadata were not captured in the original historical CSVs. New benchmark runs now write a `*.metadata.txt` sidecar next to each generated CSV with those fields.
+## Retained Build Information
 
-New benchmark runs also include `estimated_bitmap_peak_bytes` in the metadata sidecar. This is zero for hash-set-only matrices and nonzero when `atomic-bitmap` or `local-bitmap` is requested.
+```text
+Rust flags: RUSTFLAGS="-C target-cpu=native"
+Go build: default go build behavior described as release-style
+```
 
-## Dataset Provenance
+The Go and Rust controls were not symmetric enough to support a general
+language comparison.
 
-| Curated CSV | Dataset | Unique target | Seed | Distribution | Cache label |
+## Missing Provenance
+
+The historical pass did not capture:
+
+- exact Git commit or dirty-tree state;
+- CPU model, physical-core count, or allowed affinity;
+- kernel or distribution version;
+- Go, Rust, Cargo, Python, Bash, or compiler versions;
+- complete build commands and binary hashes;
+- CPU governor, frequency, thermal state, or NUMA placement;
+- filesystem, storage model, mount options, VM/container state, or cgroup
+  limits;
+- dataset SHA-256 before and after the run;
+- complete generator sidecars and validator commands/timestamps;
+- balanced execution-order metadata;
+- explicit run-level checksums.
+
+Missing fields remain missing. Current v1 evidence records them or marks them
+unavailable; it does not retroactively upgrade this pass.
+
+## Reported Dataset Context
+
+| Curated CSV | Historical dataset path | Reported cardinality | Reported seed | Reported distribution | Cache label |
 |---|---|---:|---:|---|---|
-| `lowcard_1gib_local_hashset.csv` | `data/ips_1gb.txt` | 1100 | 42 | uniform | warm |
-| `lowcard_10gib_local_hashset.csv` | `data/ips_10gb.txt` | 1100 | 42 | uniform | warm |
-| `lowcard_100gib_local_hashset.csv` | `data/ips_100gb.txt` | 1100 | 42 | uniform | preloaded |
-| `highcard_1gib_variants.csv` | `data/ips_1gb_highcard.txt` | 1000000 | 42 | uniform | warm |
+| `lowcard_1gib_local_hashset.csv` | `data/ips_1gb.txt` | 1,100 | 42 | uniform | warm legacy label |
+| `lowcard_10gib_local_hashset.csv` | `data/ips_10gb.txt` | 1,100 | 42 | uniform | warm legacy label |
+| `lowcard_100gib_local_hashset.csv` | `data/ips_100gb.txt` | 1,100 | 42 | uniform | preloaded |
+| `highcard_1gib_variants.csv` | `data/ips_1gb_highcard.txt` | 1,000,000 | 42 | uniform | warm legacy label |
 
-The 100 GiB dataset is marked `preloaded` because it was larger than available RAM and was not fully resident in page cache.
+No retained dataset hash binds those labels to exact bytes.
+
+The 100 GiB input exceeded the machine's RAM by a wide margin. Reading it once
+before the matrix could not make it fully resident. Its cache condition must be
+described only as preloaded.
+
+## Sample-Size Limitation
+
+- The 1 GiB low-cardinality file has three observations per worker/language
+  configuration.
+- The 10 GiB, 100 GiB, and high-cardinality configurations have one
+  observation each.
+
+Variability is unavailable for `n=1`. The robust historical renderer uses
+medians and IQR where possible, but statistics cannot replace missing
+observations.

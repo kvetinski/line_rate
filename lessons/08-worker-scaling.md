@@ -8,7 +8,7 @@ LineRate can hit several ceilings:
 
 - disk throughput in cold-cache runs
 - page fault overhead with mmap
-- memory bandwidth in best-effort warm runs
+- memory bandwidth in preloaded runs, without assuming full residency
 - atomic contention in `atomic-bitmap`
 - merge bandwidth in `local-bitmap`
 
@@ -47,42 +47,51 @@ If the unique count changes when worker count changes, the benchmark is measurin
 Use the safe benchmark matrix first:
 
 ```bash
-make run DATASET_GB=1 APPROACH=step-08-worker-scaling RUN_REPS=3
+make run DATASET_GB=1 APPROACH=step-08-worker-scaling
 ```
 
 To choose worker counts explicitly:
 
 ```bash
-make run DATASET_GB=1 APPROACH=step-08-worker-scaling WORKERS="1 2 4 8 16 24 32" RUN_REPS=3
+make run DATASET_GB=1 APPROACH=step-08-worker-scaling WORKERS="1 2 4 8 16 24 32"
 ```
 
 ## Expected Output
 
-The runner prints the generated CSV, metadata, chart paths, and a final `Results` table. The table reports the best worker count per language and approach by median throughput:
+The runner prints a versioned run directory, manifest, raw measurements,
+robust summary, and chart. The summary selects a worker count by median
+throughput and reports variability:
 
 ```text
-Lang   Approach                     Workers Runs Median ms  Median GiB/s Best GiB/s   Unique
------- ---------------------------- ------- ---- --------- ------------- ---------- --------
-go     local-hashset                 varies    3    varies        varies     varies     1100
-rust   local-hashset                 varies    3    varies        varies     varies     1100
+Language Variant        Workers n Median GiB/s MAD     IQR     Unique
+go       local-hashset  varies  5 varies       varies  varies  1100
+rust     local-hashset  varies  5 varies       varies  varies  1100
 ```
 
-The CSV keeps every worker/run row, including skipped or failed rows, so the chart and raw data still show the full scaling matrix.
+The CSV keeps every warm-up, measurement, skipped, failed, and incorrect row.
+Only measured, successful, correctness-passing rows enter summaries.
 
 ## Bottleneck
 
 If throughput stops improving, the program may be bottlenecked outside normal CPU instruction throughput. If throughput gets worse, extra workers may be adding contention, cache pressure, scheduling overhead, or merge cost.
 
-## Observed Result
+## Historical Observation
 
-On the tracked 1 GiB low-cardinality `local-hashset` run, scaling improves sharply at first and then flattens:
+> **Historical exploratory evidence with incomplete environment provenance.**
 
-| Language | 1 worker | 16 workers | 32 workers |
-|---|---:|---:|---:|
-| Rust | ~0.40 GiB/s | best 2.6794 GiB/s | best 2.6451 GiB/s |
-| Go | ~0.27 GiB/s | best 1.9640 GiB/s | best 1.7725 GiB/s |
+The retained 1 GiB low-cardinality local-hashset data has three observations
+per worker/language configuration. Its medians show an initial rise followed
+by a flatter or regressing region:
 
-The lesson is not that 16 is always best. The lesson is that the curve gives evidence: after a point, more workers mostly add overhead or compete for the same memory subsystem. See [results/charts/local_hashset_worker_scaling.svg](../results/charts/local_hashset_worker_scaling.svg).
+| Language | 1 worker median | 16 workers median | 32 workers median | n |
+|---|---:|---:|---:|---:|
+| Rust | 0.3960 GiB/s | 2.6533 GiB/s | 2.4262 GiB/s | 3 |
+| Go | 0.2694 GiB/s | 1.9114 GiB/s | 1.7725 GiB/s | 3 |
+
+The incomplete machine provenance prevents attributing the shape to one
+specific subsystem. It is evidence to investigate a shared ceiling, not proof
+that 16 workers is generally optimal. See the [historical exploratory
+chart](../results/charts/local_hashset_worker_scaling.svg).
 
 ## How To Confirm The Bottleneck
 
@@ -99,7 +108,8 @@ Useful evidence for this step:
 
 ## Result Caveat
 
-The best worker count is machine-specific. A worker count copied from one laptop or server is only a starting point for a new measurement.
+The selected worker count is machine-specific. A count copied from one laptop
+or server is only a starting point for a new measurement.
 
 ## Why This Matters
 

@@ -2,108 +2,206 @@
 
 ## Concept
 
-Performance claims need context. LineRate records enough information to keep results interpretable: dataset shape, cache mode, repetitions, worker count, build mode, machine metadata, and failure rows.
+A fast row is not yet evidence. A useful performance result binds the
+observation to:
+
+- correct output;
+- exact dataset bytes and shape;
+- exact binary and build profile;
+- machine and operating environment;
+- cache semantics;
+- execution order;
+- repeated raw measurements;
+- robust statistics;
+- explicit limitations.
+
+Methodology does not make an implementation faster. It makes the result
+auditable.
 
 ## Run It
 
-Run the standard benchmark flow:
+Create a small local exploratory run:
 
 ```bash
-make run DATASET_GB=1 APPROACH=step-07-local-hashset RUN_REPS=3
+make run DATASET_GB=0.01 APPROACH=step-07-local-hashset
 ```
 
-Run a larger worker-scaling pass:
+Use the one-GiB worker-scaling path for a deeper reproduction:
 
 ```bash
-make run DATASET_GB=10 APPROACH=step-08-worker-scaling RUN_REPS=3
+make run DATASET_GB=1 APPROACH=step-08-worker-scaling
 ```
 
-Regenerate charts from tracked curated CSVs:
+Both commands default to the portable profile, one warm-up, and five measured
+repetitions for each benchmark configuration.
 
-```bash
-make charts
+## What Changed
+
+Earlier lessons changed the hot path. This lesson changes the experiment
+lifecycle:
+
+```text
+validate
+  -> capture provenance
+  -> warm up
+  -> balance order
+  -> measure
+  -> verify every row
+  -> summarize robustly
+  -> checksum
+  -> validate before publication
 ```
-
-## What Changes
-
-Compared with lesson 08, the focus moves from implementation design to measurement design. The benchmark now treats environment, cache mode, repetitions, failures, and metadata as part of the result.
 
 ## What Did Not Change
 
-The benchmark still measures exact IPv4 deduplication. Methodology does not make a variant faster; it makes the result easier to reproduce and interpret.
+Every implementation must still return the exact IPv4 count. A methodology
+layer cannot turn an incorrect fast answer into a benchmark result.
 
-## Environment Checklist
+## Versioned Evidence
 
-Benchmark results need the machine context that shaped them:
-
-```text
-Machine:
-- CPU model:
-- physical cores / logical threads:
-- RAM:
-- disk model:
-- filesystem:
-- OS and kernel:
-- CPU governor:
-- bare metal / VM / container:
-- thermal constraints:
-- NUMA topology, if relevant:
-```
-
-LineRate writes a `*.metadata.txt` sidecar for each benchmark CSV with git state, Go/Rust versions, build flags, OS/kernel, CPU model, logical CPU count, memory, input bytes, dataset settings, cache mode, variants, workers, repetitions, and estimated bitmap peak memory.
-
-Some details still require manual notes: disk model, filesystem, CPU governor, thermal behavior, and whether the run happened on bare metal, in a VM, or in a container. The longer checklist lives in [docs/benchmark_methodology.md](../docs/benchmark_methodology.md).
-
-## Expected Output
-
-Benchmark runs print a compact plan, machine preflight table, run progress table, final `Results` table, and artifact paths. The CSV contains the full matrix behind that summary:
+A completed maintained run contains:
 
 ```text
-timestamp,cache_mode,language,variant,workers,run,status,exit_code,file_bytes,unique,duration_ms,parse_collect_ms,merge_count_ms,throughput_gb_s,peak_rss_kib,minor_page_faults,major_page_faults,error
-2026-06-17T04:08:52Z,warm,rust,local-hashset,1,1,ok,0,1080,5,0,0,0,0.0061,12345,10,0,
+manifest.json
+measurements.csv
+summary.json
+summary.md
+throughput.svg
+checksums.sha256
 ```
 
-Rows can also have `status=skipped` or `status=failed`. Those rows stay in the CSV with an error message so unsuitable worker counts and broken configurations are visible instead of silently disappearing.
+The manifest records the schema, run lifecycle, command, Git state,
+toolchains, build commands and binary hashes, machine/storage probes, cache
+semantics, dataset SHA-256, validator result, execution plan, and limitations.
+Unavailable probes are explicit.
 
-## Bottleneck
+Raw v1 observations use nanoseconds and `throughput_gib_s`. The old
+`duration_ms` and `throughput_gb_s` fields are accepted only by the historical
+reader.
 
-Bad methodology becomes its own bottleneck. If cache state, dataset cardinality, build flags, or failed rows are unclear, the numbers are hard to trust even if the code is fast.
+## Correctness Eligibility
 
-## How To Confirm The Bottleneck
+Only a row with:
 
-Useful evidence for benchmark-quality issues:
+```text
+phase=measurement
+status=ok
+exit_code=0
+correctness_passed=true
+observed_unique=expected_unique
+```
 
-- high variance across repetitions
-- missing metadata for machine, dataset, or build flags
-- warm and cold rows mixed in one headline
-- failed runs silently absent from a chart or summary
-- charts that cannot be regenerated from tracked CSVs
+can influence a summary. Warm-ups, failures, skips, and mismatches remain in
+the CSV for inspection.
+
+This rule prevents a partial matrix or a fast wrong answer from improving the
+published picture.
+
+## Statistics
+
+The primary statistics are median duration and median throughput. Each group
+also reports:
+
+- `n`;
+- median absolute deviation;
+- interquartile range.
+
+Overview selection uses the highest worker median, never the highest raw row.
+The worker-scaling chart retains all worker medians and shows IQR whiskers when
+more than one observation exists.
+
+Five repetitions are enough to expose gross instability, not enough to make
+tail percentiles persuasive. Raw rows remain available.
+
+## Order Bias
+
+The runner uses a seeded shuffle and cyclically rotates configurations across
+warm-up and measured rounds. Every execution receives a recorded index.
+
+This reduces language-first, worker-first, and variant-first bias. It cannot
+control background load or thermal drift, which remain limitations.
+
+## Cache Language
+
+`BENCH_MODE=warm` remains only as a Make-level compatibility name. The default
+and the evidence schema use `preloaded`: the validator counted records and
+computed SHA-256 in one sequential scan, which was the final intentional
+preload before the plan. Residency was not measured or guaranteed.
+
+A dataset larger than available memory cannot be described as fully warm.
+
+`BENCH_MODE=cold` requests a Linux page-cache drop before every execution and
+therefore measures a different boundary. Do not merge preloaded and
+cold-dropped rows.
+
+## Machine Controls
+
+The runner records discoverable CPU model, core/thread counts, affinity,
+governor, RAM, NUMA, filesystem, storage, virtualization, and cgroup limits.
+It does not:
+
+- pin worker threads;
+- fix instantaneous CPU frequency;
+- prevent thermal throttling;
+- control NUMA allocation;
+- stop unrelated host activity.
+
+For a controlled machine study, apply those controls externally and retain
+them as run limitations.
+
+## Build Fairness
+
+Portable is the default build profile. Native is optional and explicitly
+recorded.
+
+Go and Rust use different feature-control mechanisms, allocators, hash tables,
+schedulers, and standard libraries. Even under one named profile, a language
+gap is an investigation lead rather than an explanation.
+
+## Historical Contrast
+
+> **Historical exploratory evidence with incomplete environment provenance.**
+
+The 2026-06-10 tracked CSVs demonstrate why this methodology was needed. Most
+configurations have `n=1`; exact commit, CPU, kernel, toolchains, binary hashes,
+and dataset hashes are absent; and the 100 GiB preloaded input could not remain
+resident on the recorded 15 GiB machine.
+
+The historical reader now uses medians and sample counts, but robust rendering
+cannot repair missing provenance or repetitions.
+
+## Publication Gate
+
+Validate a completed run:
+
+```bash
+make validate-run RUN=results/runs/RUN_ID
+```
+
+Promote it only after the full gate succeeds:
+
+```bash
+make publish-run RUN=results/runs/RUN_ID
+```
+
+Publication rejects incomplete state, missing provenance, hash drift,
+insufficient repetitions, missing configurations, failed or incorrect rows,
+stale derived artifacts, bad checksums, and missing limitations.
 
 ## Common Wrong Conclusion
 
-"The fastest row is the truth" is not enough. A single best run is an upper bound; repeated runs, medians, cache mode, and metadata make the number useful.
-
-## Result Caveat
-
-Avoid summarizing warm and cold results together unless the comparison is explicitly about cache state. A 100 GiB input on a 15 GiB machine is best-effort preloaded, not fully warm in page cache.
-
-Use median throughput as the headline for repeated runs. Best observed throughput is useful as an upper bound, but it is not sufficient on its own.
-
-Go/Rust differences are measurement questions, not final explanations. A language gap can come from allocator behavior, bounds checks, hash map implementation, goroutine versus thread scheduling, atomics and generated code, mmap wrapper overhead, parser details, or different optimization opportunities in the surrounding code.
-
-## Why This Matters
-
-The goal is not a one-off leaderboard. The goal is a repeatable lab with inspectable data, rerunnable scripts, and enough context to explain why one design wins for one workload.
+"The fastest row is the truth" confuses an observation with a conclusion.
+Correctness, context, repeated behavior, and limitations determine what can be
+claimed.
 
 ## Takeaway
 
-Benchmark results are only as useful as the metadata and caveats attached to them.
+Treat provenance and correctness as benchmark outputs, not notes added after
+the interesting number appears.
 
-Useful commands:
+Full protocol: [Benchmark Methodology](../docs/benchmark_methodology.md)
 
-```bash
-scripts/summarize.py results/bench_warm_<timestamp>.csv --markdown results/sample_summary.md
-make run DATASET_GB=1 APPROACH=step-07-local-hashset WORKERS=2 RUN_REPS=3
-```
+Evidence policy: [Benchmark Evidence And Publication
+Policy](../docs/evidence.md)
 
-Next: [Choosing the Design](10-choosing-the-design.md)
+Next: [Choosing The Design](10-choosing-the-design.md)

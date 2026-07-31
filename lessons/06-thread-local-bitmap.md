@@ -50,13 +50,12 @@ make run DATASET_GB=0.000001 APPROACH=step-06-local-bitmap
 
 ## Expected Output
 
-Look for the final `Results` table. On small files, full bitmap allocation and merge work dominate:
+On small files, full bitmap allocation and merge work dominate. Check only the
+exact result:
 
 ```text
-Lang   Approach                     Workers Runs Median ms  Median GiB/s Best GiB/s   Unique
------- ---------------------------- ------- ---- --------- ------------- ---------- --------
-go     local-bitmap                       1    1       varies       0.0000     0.0000        5
-rust   local-bitmap                       1    1       varies       0.0000     0.0000        5
+go   local-bitmap   unique=5
+rust local-bitmap   unique=5
 ```
 
 ## Bottleneck
@@ -69,16 +68,22 @@ This removes atomic operations from parsing, but it spends memory:
 
 The merge step also scans large bitmaps even if the input contains very few unique addresses.
 
-## Observed Result
+## Historical Observation
 
-On the tracked 1 GiB high-cardinality comparison, `local-bitmap` improved with workers but stayed behind `atomic-bitmap` in this constrained run:
+> **Historical exploratory evidence with incomplete environment provenance.**
 
-| Language | Best workers tested | Throughput |
-|---|---:|---:|
-| Rust | 4 | 0.2301 GiB/s |
-| Go | 4 | 0.2304 GiB/s |
+The retained high-cardinality pass contains only one observation for each
+local-bitmap worker configuration. Its selected rows were:
 
-The result is useful because it shows the tradeoff clearly: removing atomics is not enough if allocation, zeroing, and merge bandwidth dominate. See [results/summary_1gb_highcard.md](../results/summary_1gb_highcard.md).
+| Language | Selected workers | n | Observed GiB/s |
+|---|---:|---:|---:|
+| Rust | 4 | 1 | 0.2301 |
+| Go | 4 | 1 | 0.2304 |
+
+These rows are consistent with allocation, zeroing, and merge bandwidth
+remaining important after atomics are removed, but `n=1` cannot establish a
+stable effect. See [the historical
+summary](../results/summary_1gb_highcard.md).
 
 ## How To Confirm The Bottleneck
 

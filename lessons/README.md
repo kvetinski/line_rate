@@ -16,7 +16,7 @@ Every lesson has runnable Go and Rust source under `implementations/`.
 | 06 | Thread-local bitmap | Remove hot-path synchronization | Huge memory footprint and merge cost |
 | 07 | Local hash set | Match state to low cardinality | Wins only when uniqueness is small |
 | 08 | Worker scaling | Measure parallel ceilings | More workers can flatten or regress |
-| 09 | Methodology | Make claims reproducible | Cache mode, metadata, and failed rows matter |
+| 09 | Methodology | Make evidence reproducible | Provenance, cache semantics, order, and failed rows matter |
 | 10 | Choosing the design | Match workload shape to representation | No variant wins every workload |
 
 ## Pipeline Map
@@ -57,9 +57,9 @@ The lessons use both Go and Rust to show how file access, parsing, memory layout
 
 ## How To Read The Numbers
 
-The `DATASET_GB=0.000001` commands in lessons are smoke tests. They prove the step runs and returns the right unique count, but their throughput is not meaningful.
+The `DATASET_GB=0.000001` commands in lessons are execution checks. The repository-level `make smoke` command is the stronger fast gate: it generates tiny deterministic workloads, validates them, runs representative Go and Rust variants, and compares every result with the same expected count. Throughput from either path is not meaningful.
 
-Performance claims come from the tracked curated CSVs and charts under [results/](../results/). Observed results are scoped to that machine, dataset, cache mode, and worker matrix; they are not universal rankings.
+The tracked CSVs and charts under [results/](../results/) are **Historical exploratory evidence with incomplete environment provenance.** They remain useful for following the investigation, but they are not eligible for authoritative or universal throughput claims. New local runs remain exploratory until they pass the documented publication gate; see the [Evidence Policy](../docs/evidence.md).
 
 ## Reasoning Pattern
 
@@ -75,8 +75,8 @@ Most lessons use the same structure:
 
 Tutorial step code is intentionally duplicated under `implementations/go/stepXX-*` and `implementations/rust/stepXX-*`. Each folder is a frozen snapshot of one idea, runnable without checking out old commits or mentally undoing later optimizations.
 
-The benchmark implementations under `implementations/go/benchmark` and `implementations/rust/benchmark` are the maintained final variants. Drift is guarded by `make test`, shared parser golden cases, and the all-step smoke test. Correctness fixes in shared behavior are applied deliberately to affected tutorial copies rather than hidden behind abstractions that make the lesson harder to read.
+The benchmark implementations under `implementations/go/benchmark` and `implementations/rust/benchmark` are the maintained final variants. Drift is guarded by `make ci`, shared golden cases, deterministic randomized tests, race and lint checks, and the cross-language smoke gate. Correctness fixes in shared behavior are applied deliberately to affected tutorial copies rather than hidden behind abstractions that make the lesson harder to read.
 
 The lesson files are the canonical guide for each step. Step folders stay focused on runnable source.
 
-For a folder-by-folder source map, see the [implementation guide](../implementations/README.md).
+For a folder-by-folder source map, see the [implementation guide](../implementations/README.md). The final Rust mmap boundary and its invariants are documented in the [unsafe-code audit](../docs/unsafe_code.md).

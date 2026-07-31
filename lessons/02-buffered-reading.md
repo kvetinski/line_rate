@@ -21,19 +21,19 @@ The code still treats the input as lines that become parsed IP values. It still 
 ## Run It
 
 ```bash
-make run DATASET_GB=0.000001 APPROACH=step-02-buffered
+make tutorial DATASET_GB=0.000001 STEP=step-02-buffered
 ```
 
 ## Expected Output
 
-Look for the final `Results` table. The timings vary by machine and are noisy on a smoke-sized file:
+Check that both languages return the validator's expected count:
 
 ```text
-Lang   Approach                     Workers Runs Median ms  Median GiB/s Best GiB/s   Unique
------- ---------------------------- ------- ---- --------- ------------- ---------- --------
-go     step02-buffered                    1    1         0        varies     varies        5
-rust   step02-buffered                    1    1         0        varies     varies        5
+go   step02-buffered   unique=5
+rust step02-buffered   unique=5
 ```
+
+The smoke-sized timings are intentionally not interpreted.
 
 ## Bottleneck
 

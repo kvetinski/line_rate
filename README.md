@@ -1,49 +1,238 @@
 # LineRate
 
 [![CI](https://github.com/kvetinski/line_rate/actions/workflows/ci.yml/badge.svg)](https://github.com/kvetinski/line_rate/actions/workflows/ci.yml)
-![Go](https://img.shields.io/badge/Go-1.23%2B-00ADD8?logo=go&logoColor=white)
-![Rust](https://img.shields.io/badge/Rust-stable-000000?logo=rust&logoColor=white)
+![Go](https://img.shields.io/badge/Go-1.23.x-00ADD8?logo=go&logoColor=white)
+![Rust](https://img.shields.io/badge/Rust-1.85.0-000000?logo=rust&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-LineRate is a tutorial-first systems performance lab for one simple problem:
+LineRate is a Linux-first Go/Rust systems-performance lab for one focused
+question:
 
-> Given a huge file with one IPv4 address per line, count the unique addresses as fast as possible.
+> How should a program count unique IPv4 addresses in a very large
+> newline-delimited file?
 
-Linux-first: benchmark automation uses `mmap`, `/proc` resource counters, `perf`, and optional page-cache controls.
+The answer depends on more than parser speed. LineRate isolates how I/O
+boundaries, `mmap`, page faults, byte parsing, cache traffic, synchronization,
+worker-local memory, merge work, and input cardinality move the bottleneck.
 
-The project walks from naive line reading to mmap, zero-allocation parsing, atomics, thread-local state, and low-cardinality data structures in both Go and Rust. Each step shows how memory layout, synchronization, parsing, and data shape change throughput.
+## What The Investigation Revealed
 
-## Main Finding
+- Workload shape can dominate algorithm choice. State proportional to observed
+  cardinality can beat a representation sized for the entire IPv4 space.
+- Removing allocation from parsing helps, but synchronization and memory
+  traffic can become the next ceiling.
+- Worker-local state trades memory and merge work for less hot-path
+  contention.
+- `mmap` changes the measurement boundary; it does not make storage or page
+  faults disappear.
+- More workers stop helping when the shared limit becomes memory bandwidth,
+  cache coherence, storage, or merge work.
+- A throughput number is not trustworthy without the dataset, build, machine,
+  cache semantics, execution order, correctness result, and raw observations.
 
-For huge files with low uniqueness, the fastest design is not the biggest bitmap. It is a small thread-local hash set.
+These are systems findings, not a universal Go-versus-Rust ranking.
 
-In the tracked 100 GiB preloaded run with 1100 unique IPs, `local-hashset` reached 1.6561 GiB/s in Rust and 1.4483 GiB/s in Go on this machine. The important lesson is the shape of the data: when almost every line repeats one of a small set of IPs, cache-resident worker-local sets avoid the cost of allocating, zeroing, merging, and scanning full IPv4 bitmaps.
+## Evidence Status
 
-The high-cardinality chart shows the other side of the tradeoff: when uniqueness rises, bitmap variants become competitive because their fixed address-space representation starts to pay for itself.
+There are currently no verified published benchmark runs checked into this
+repository.
 
-LineRate is not a universal Go versus Rust contest. A gap between the two implementations is an investigation lead: allocator behavior, bounds-check elimination, hash map layout, goroutine versus thread scheduling, atomic codegen, mmap wrapper overhead, and parser details can all move a result.
+| Evidence class | Meaning | Headline eligible |
+|---|---|---|
+| Historical | **Historical exploratory evidence with incomplete environment provenance.** The retained 2026-06-10 CSVs lack important machine, toolchain, commit, and dataset-hash fields. | No |
+| Local exploratory | A versioned run under `results/runs/`, correctness-checked and rich in provenance, but ignored by Git until deliberately promoted. | No |
+| Verified published | A run that passes `make publish-run`, including schema, repetition, correctness, summary, chart, checksum, and limitation checks. | Yes |
 
-## Current Results
+The tracked historical charts remain useful for studying shapes and forming
+hypotheses. They are not authoritative performance evidence. See the
+[evidence policy](docs/evidence.md) and [historical result
+limitations](results/README.md).
 
-These charts are generated from tracked historical curated CSVs in `results/curated/`, so they can be regenerated from a fresh clone with `make charts`. They are upper-bound snapshots from this machine, dataset shape, and original benchmark pass. Fresh local measurements come from `make run`, and repeated local runs use median throughput as the headline.
+## 60-Second Reviewer Path
 
-![Best local-hashset throughput](results/charts/local_hashset_best_throughput.svg)
+On Linux with Go, Rust, Python, Bash, and GNU Make available:
 
-![Local-hashset worker scaling](results/charts/local_hashset_worker_scaling.svg)
-
-![High-cardinality variant comparison](results/charts/highcard_variant_best_throughput.svg)
-
-See [results/README.md](results/README.md) for datasets, constraints, caveats, and CSV provenance.
-
-## Lessons
-
-The lessons follow one pipeline and change it one stage at a time:
-
-```text
-read lines -> buffer -> mmap -> byte parser -> worker chunks -> local state -> merge -> count
+```bash
+make smoke
 ```
 
-See the [Lessons pipeline map](lessons/README.md#pipeline-map) for how each stage maps to the tutorial.
+`make smoke` builds the portable Go and Rust benchmark binaries, generates
+tiny deterministic low-cardinality, high-cardinality, uniform, and skewed
+inputs, exercises empty and boundary cases, checks malformed input rejection,
+runs multiple worker counts, and compares every successful result with the
+independent validator.
+
+It is a correctness demonstration only. Its tiny-file throughput is
+meaningless and the command labels its output `evidence=non-authoritative`.
+
+## Where To Look Next
+
+| Question | Document |
+|---|---|
+| How is the processing pipeline structured? | [Design and measurement boundaries](docs/design.md) |
+| What is the benchmark protocol? | [Benchmark methodology](docs/benchmark_methodology.md) |
+| What makes a run publishable? | [Evidence and publication policy](docs/evidence.md) |
+| Where is Rust `unsafe` used and why? | [Unsafe-code invariants](docs/unsafe_code.md) |
+| How does the tutorial progress? | [Lesson map](lessons/README.md) |
+| What can the historical data safely support? | [Historical results](results/README.md) |
+
+## Architecture At A Glance
+
+```text
+dataset
+  -> validate exact count
+  -> map or stream bytes
+  -> split on record boundaries
+  -> parse IPv4 directly to uint32/u32
+  -> update shared or worker-local state
+  -> merge and count
+  -> verify against validator
+  -> retain raw observations + provenance
+```
+
+The tutorial preserves seven inspectable implementation stages in both
+languages:
+
+1. naive line reading;
+2. buffered reading;
+3. memory mapping;
+4. byte parsing;
+5. shared atomic bitmap;
+6. worker-local bitmaps;
+7. worker-local hash sets.
+
+The maintained benchmark binaries add worker scaling and a buffered
+`streaming-hashset` control. See [implementations/](implementations/README.md).
+
+## Local Exploratory Run
+
+Use a small dataset while changing code:
+
+```bash
+make run DATASET_GB=0.01 APPROACH=step-07-local-hashset
+```
+
+For publication-sized benchmark variants, the default protocol uses the
+portable build profile, one warm-up, and five measured repetitions. Tiny
+exploratory inputs default to one measured repetition and are therefore
+publication-ineligible unless `RUN_REPS` is raised to at least five. Every
+measurement is checked against the validator. The runner balances execution
+order, retains raw rows, and writes an atomic versioned directory under
+`results/runs/`.
+
+The default `BENCH_MODE=preloaded` means the validator counts records and
+computes SHA-256 in one sequential scan, which is the final intentional
+preload before the matrix. Residency is neither measured nor guaranteed. Use
+`BENCH_MODE=cold` only when intentionally measuring cache-drop behavior on a
+Linux host where the required privilege is already available.
+
+Maintained evidence approaches:
+
+| `APPROACH` | Investigation |
+|---|---|
+| `step-05-atomic-bitmap` | shared atomic bitmap |
+| `step-06-local-bitmap` | worker-local full bitmaps |
+| `step-07-local-hashset` | worker-local low-cardinality sets |
+| `step-08-worker-scaling` | worker-count sweep |
+| `full` | all maintained benchmark variants |
+
+Steps 01–04 remain instructional demonstrations:
+
+```bash
+make tutorial DATASET_GB=0.000001 STEP=step-04-byte-parser
+```
+
+`make tutorial` validates the tiny dataset and compares the corresponding Go
+and Rust lesson implementations, but deliberately writes no result directory.
+It is not a benchmark command. Every artifact-producing `make run` path uses
+the versioned benchmark-evidence schema under `results/runs/`.
+
+Bitmap variants are intentionally memory-heavy: one IPv4 bitmap is 512 MiB,
+and local bitmaps need roughly `(workers + 1) * 512 MiB` while the merge bitmap
+coexists. Unsafe configurations fail the evidence run rather than quietly
+becoming publishable.
+
+## Validate And Publish Evidence
+
+After a run, substitute its printed run directory:
+
+```bash
+make validate-run RUN=results/runs/RUN_ID
+make check-publishable-run RUN=results/runs/RUN_ID
+make publish-run RUN=results/runs/RUN_ID
+```
+
+Internal validation checks the run bundle without requiring its external
+dataset. The read-only publication check and publication itself additionally
+rehash the source dataset and the snapshotted binaries and enforce provenance,
+clean-tree, repetition, correctness, summary/chart, checksum, and limitation
+requirements. Publication promotes the self-contained evidence bundle under
+`results/published/`; the usually large dataset payload remains external and
+is identified by its recorded path, size, and SHA-256.
+
+Local run directories and generated datasets are ignored by Git. Publication
+is the deliberate boundary between exploratory work and reviewable evidence.
+
+## Build Profiles And Language Comparisons
+
+The default profile is portable:
+
+```bash
+make build BUILD_PROFILE=portable
+```
+
+The optional machine-specific profile is explicit:
+
+```bash
+make build BUILD_PROFILE=native
+```
+
+Both profiles write `bin/build.json` with requested flags and resolved
+compiler invocations. The native profile may give Rust `target-cpu=native`
+while Go uses its recorded `GOAMD64` setting; that asymmetry is not a
+universally fair language comparison. Go-versus-Rust observations therefore
+remain subordinate to the systems investigation.
+
+The portable profile requires `GOAMD64=v1` and rejects Rust
+`target-cpu`/`target-feature` overrides. Every run binds the build record to
+its Git state, compilers, exact executable hashes, and selected
+performance-sensitive runtime environment.
+
+## Complete Verification
+
+```bash
+make ci
+```
+
+The authoritative local/CI target checks Go and Rust formatting, `go vet`,
+Clippy with warnings denied, ShellCheck when available locally and required in
+CI, unit tests, Go race tests, Python syntax and unit tests, cross-language
+correctness, evidence-schema rejection cases, documentation links/commands,
+and deterministic result regeneration.
+
+Regenerate only tracked summaries and charts:
+
+```bash
+make reproduce-results
+```
+
+The tracked charts and summaries are derived from legacy CSVs through a
+backward-compatible reader. Their titles and summaries retain the historical
+evidence classification.
+
+## Historical Results
+
+The retained 2026-06-10 pass suggests the intended investigation pattern:
+worker-local hash sets fit the low-cardinality inputs, while bitmap behavior
+changes as cardinality rises. Most retained configurations have only one
+observation, environment provenance is incomplete, and the 100 GiB input was
+only preloaded on a machine with far less available memory than the dataset.
+
+Those observations are hypotheses and teaching material, not current
+throughput claims. The raw CSVs, robust summaries, sample counts, variability
+where available, and charts live under [results/](results/README.md).
+
+## Lesson Sequence
 
 1. [Naive Line Reading](lessons/01-naive-readline.md)
 2. [Buffered Reading](lessons/02-buffered-reading.md)
@@ -54,213 +243,46 @@ See the [Lessons pipeline map](lessons/README.md#pipeline-map) for how each stag
 7. [Low-Cardinality Hash Sets](lessons/07-low-cardinality-hashset.md)
 8. [Worker Scaling](lessons/08-worker-scaling.md)
 9. [Benchmark Methodology](lessons/09-benchmark-methodology.md)
-10. [Choosing the Design](lessons/10-choosing-the-design.md)
-
-Each step has runnable source in both languages:
-
-```text
-implementations/
-├── go/
-│   ├── step01-naive/
-│   ├── step02-buffered/
-│   ├── step03-mmap/
-│   ├── step04-byte-parser/
-│   ├── step05-atomic-bitmap/
-│   ├── step06-local-bitmap/
-│   ├── step07-local-hashset/
-│   └── benchmark/
-└── rust/
-    ├── step01-naive/
-    ├── step02-buffered/
-    ├── step03-mmap/
-    ├── step04-byte-parser/
-    ├── step05-atomic-bitmap/
-    ├── step06-local-bitmap/
-    ├── step07-local-hashset/
-    └── benchmark/
-```
-
-## Quick Start
-
-LineRate is Linux-first. The benchmark path uses `mmap`, `/proc` resource counters, `perf`, and optional page-cache controls that are Linux-specific. The tutorial source can still be useful elsewhere, but the published measurements and automation assume Linux.
-
-Choose a dataset size in GiB, choose an approach by lesson name, run:
-
-```bash
-make run DATASET_GB=1 APPROACH=step-07-local-hashset
-```
-
-The runner checks the machine first. If disk, tools, OS, or memory checks fail, it prints the failed checks as a table and stops. If checks pass, it prints a run plan, runs the test suite quietly, generates missing data, validates the dataset, builds binaries, runs the benchmark, prints a compact summary, and links to a chart for that run.
-
-`APPROACH` selects the lesson implementation or benchmark method. Dataset cardinality is chosen automatically from the selected approach and dataset size; `DATASET_UNIQUE=...` is available for deliberate workload-shape experiments.
-
-Dataset inputs:
-
-| Input | Meaning |
-|---|---|
-| `DATASET_GB=0.000001` | smoke dataset |
-| `DATASET_GB=1` | 1 GiB dataset |
-| `DATASET_GB=10` | 10 GiB dataset |
-| `DATASET_UNIQUE=10000000` | optional explicit cardinality override |
-
-Approaches:
-
-| APPROACH | Runs |
-|---|---|
-| `step-01-naive` | lesson 01 implementation |
-| `step-02-buffered` | lesson 02 implementation |
-| `step-03-mmap` | lesson 03 implementation |
-| `step-04-byte-parser` | lesson 04 implementation |
-| `step-05-atomic-bitmap` | lesson 05 benchmark variant |
-| `step-06-local-bitmap` | lesson 06 benchmark variant |
-| `step-07-local-hashset` | lesson 07 benchmark variant |
-| `step-08-worker-scaling` | lesson 08 worker matrix |
-| `full` | all benchmark variants |
-
-The runner picks repetitions and worker counts automatically from the dataset and approach. Benchmark runs sweep `1 2 4 8 16 24 32` workers when that is suitable; smoke-sized tutorial checks use one worker. Memory-heavy local-bitmap rows that are unsafe for the current machine are recorded as skipped rows instead of stopping safe variants. `RUN_REPS=...` and `WORKERS="1 2 4"` are available for custom experiments.
-
-Run the first lesson on a smoke-sized dataset:
-
-```bash
-make run DATASET_GB=0.000001 APPROACH=step-01-naive
-```
-
-Run the optimized hash-set method on a 1 GiB dataset:
-
-```bash
-make run DATASET_GB=1 APPROACH=step-07-local-hashset
-```
-
-Run the worker-scaling experiment:
-
-```bash
-make run DATASET_GB=1 APPROACH=step-08-worker-scaling
-```
-
-Build the final benchmark binaries:
-
-```bash
-make build
-```
-
-Run all benchmark variants for a visual full-matrix demo, including memory-heavy bitmap variants:
-
-```bash
-make run DATASET_GB=0.01 APPROACH=full
-```
-
-`full` includes every benchmark variant, so it is wider and slower than a single-approach run. At `DATASET_GB=0.01`, the runner keeps the full worker sweep for a useful visual chart but automatically uses one repetition to keep the demo quick. It also includes `local-bitmap`, which can allocate roughly `(workers + 1) * 512 MiB` per process. The runner auto-limits unsafe local-bitmap worker rows and reports them as skipped. `DATASET_GB=1` or larger is better reserved for a more serious full matrix.
-
-## Test And Reproduce
-
-Run the full verification path:
-
-```bash
-make verify
-```
-
-That target checks the local machine, runs the benchmark/tool/lesson tests, and verifies that SVG chart generation is deterministic from the current working tree. Passing commands print a compact status table; detailed command output is shown only when something fails.
-
-The same checks can be run manually:
-
-```bash
-make test
-make charts
-git diff --exit-code -- results/charts
-```
-
-The explicit `git diff` check verifies that committed chart files are up to date.
-
-Check the machine before larger dataset tiers:
-
-```bash
-make check-machine CHECK_TIER=development
-make check-machine CHECK_TIER=stable
-make check-machine CHECK_TIER=published
-```
-
-`check-machine` verifies the Linux environment, required tools, free disk for the selected tier, available memory, and tracked chart CSV inputs. The bitmap line is an estimate by default; normal `make run` skips unsafe local-bitmap worker rows automatically. Strict bitmap memory enforcement is available explicitly:
-
-```bash
-make check-machine CHECK_TIER=stable CHECK_BITMAP=1 CHECK_BITMAP_WORKERS=32
-```
-
-## Reproduction Tiers
-
-| Tier | Command | Purpose |
-|---|---|---|
-| Smoke | `make check-machine CHECK_TIER=smoke && make test-steps` | verifies every lesson returns the right shape of result |
-| Development | `make run DATASET_GB=1 APPROACH=step-07-local-hashset` | quick local throughput iteration |
-| Stable comparison | `make run DATASET_GB=10 APPROACH=step-07-local-hashset` | less noise from smoke-sized inputs |
-| Published-style | `make run DATASET_GB=100 APPROACH=step-07-local-hashset` | requires controlled disk, RAM, cache, and thermal conditions |
+10. [Choosing The Design](lessons/10-choosing-the-design.md)
 
 ## Requirements
 
-Recommended baseline:
+- Linux for the benchmark and smoke paths.
+- GNU Make and Bash.
+- Go 1.23.x.
+- Rust 1.85.0 with `rustfmt` and Clippy for the complete gate.
+- Python 3.8 or newer for the CI-supported tooling path.
+- ShellCheck for the same local lint coverage enforced by CI.
 
-- Linux with GNU Make, Bash, and Python 3.
-- Go 1.23 or newer.
-- Rust stable with edition 2021 support.
-- At least 2 GiB free disk for smoke-sized and 1 GiB tutorial runs.
-- At least 15 GiB free disk for the default 10 GiB development dataset.
-- At least 120 GiB free disk for the tracked 100 GiB-style benchmark pass.
-- More RAM for bitmap-heavy matrices: `local-bitmap` needs roughly `(workers + 1) * 512 MiB` per process.
+`perf` is optional for focused hardware-counter investigation. Cold-cache runs
+require permission to use the Linux page-cache control; LineRate never obtains
+that permission automatically.
 
-Optional Linux-only tools:
+## Limitations And Non-Goals
 
-- `perf` for low-level hardware-counter runs through `scripts/perf_stat.sh`.
-- `sudo` or root for cold-cache runs that drop `/proc/sys/vm/drop_caches`.
-- `/proc` for peak RSS and page-fault metrics in benchmark output. When unavailable, those fields report `-1`.
+- IPv4 only; IPv6 is out of scope.
+- One strict decimal IPv4 record per line; this is not a general address
+  parser.
+- Linux-first behavior is intentional.
+- This is a performance lab and tutorial, not an IP-processing service or
+  reusable benchmarking framework.
+- `mmap` results do not generalize directly to sockets, pipes, or every
+  filesystem.
+- The runner records affinity, governor, NUMA, virtualization, cgroup, storage,
+  and memory information when discoverable, but it does not control thermal
+  state, frequency, NUMA placement, or external load.
+- No benchmark result is universal across machines, datasets, distributions,
+  cache conditions, build profiles, or kernels.
 
-Containers are fine for build and smoke-test convenience. Container benchmark results are performance-authoritative only when CPU, memory, filesystem, and cache behavior are carefully controlled.
+## Repository Map
 
-## Benchmark Methods
-
-Use `make run` to choose a dataset size and method:
-
-```bash
-make run DATASET_GB=1 APPROACH=step-07-local-hashset WORKERS=16
-```
-
-Variants:
-
-- `atomic-bitmap`: one shared bitmap updated with atomics.
-- `local-bitmap`: one full IPv4 bitmap per worker, merged at the end.
-- `local-hashset`: one small set per worker, best for low-cardinality files.
-- `streaming-hashset`: buffered non-mmap hash set for mmap vs streaming comparisons.
-
-## Choosing a Variant
-
-| Workload Shape | Start With | Reason |
-|---|---|---|
-| Huge file, low uniqueness | `local-hashset` | small worker-local state and tiny merge |
-| High uniqueness | `atomic-bitmap` or `local-bitmap` | fixed bitmap representation can pay off |
-| Memory-constrained machine | `local-hashset` or `streaming-hashset` | avoids per-worker full IPv4 bitmaps |
-| Cold disk-bound run | conservative worker counts | storage and page faults may dominate |
-| Repeated hot IPs | avoid shared atomic bitmap | repeated writes can contend on hot bitmap words |
-
-See [Choosing the Design](lessons/10-choosing-the-design.md) for the longer version.
-
-## Production Caveats
-
-LineRate is a benchmark and tutorial, not a production IP-processing library:
-
-- IPv6 is out of scope.
-- Invalid input behavior is intentionally strict.
-- mmap does not apply to sockets, pipes, or every deployment environment.
-- bitmap variants can exceed memory limits in small containers.
-- results depend on input distribution, disk, RAM, CPU, kernel, filesystem, and cache state.
-
-## Repo Map
-
-- `implementations/`: [runnable Go and Rust code](implementations/README.md) for every lesson plus the final benchmark binaries.
-- `lessons/`: the tutorial narrative.
-- `tools/generator/`: deterministic dataset generator.
-- `tools/validator/`: reference validator.
-- `scripts/`: build, benchmark, plotting, perf, and tutorial-runner scripts.
-- `results/`: sample CSV-derived summaries and SVG charts.
-- `docs/`: design notes, benchmark methodology, memory notes, and concurrency notes.
-
-## Why This Exists
-
-Large-file processing is rarely about one clever trick. The fastest version depends on the input distribution, the parser, the memory footprint, the synchronization strategy, and where the hardware bottleneck actually is. LineRate keeps those tradeoffs visible by making each step runnable.
+- `implementations/`: progressive Go and Rust lessons plus maintained
+  benchmark binaries.
+- `tools/generator/`: deterministic workload generation.
+- `tools/validator/`: independent exact-count reference.
+- `scripts/`: build, evidence, smoke, benchmark, summary, and chart tooling.
+- `tests/`: shared parser contract cases.
+- `docs/`: architecture, methodology, evidence, memory, concurrency, and
+  unsafe-code notes.
+- `results/`: historical exploratory inputs and generated presentation
+  artifacts.

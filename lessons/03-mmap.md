@@ -69,18 +69,17 @@ This is the mmap lesson's practical payoff: the program can reason about byte ra
 ## Run It
 
 ```bash
-make run DATASET_GB=0.000001 APPROACH=step-03-mmap
+make tutorial DATASET_GB=0.000001 STEP=step-03-mmap
 ```
 
 ## Expected Output
 
-Look for the final `Results` table. The smoke-sized file validates behavior; larger runs are needed for stable throughput:
+The smoke-sized file checks behavior. Both implementations must return the
+validator's expected count:
 
 ```text
-Lang   Approach                     Workers Runs Median ms  Median GiB/s Best GiB/s   Unique
------- ---------------------------- ------- ---- --------- ------------- ---------- --------
-go     step03-mmap                        1    1         0        varies     varies        5
-rust   step03-mmap                        1    1         0        varies     varies        5
+go   step03-mmap   unique=5
+rust step03-mmap   unique=5
 ```
 
 ## Bottleneck
@@ -93,7 +92,7 @@ Useful evidence for this step:
 
 - high minor or major page-fault counts in cold-cache runs
 - low CPU utilization while waiting on disk in cold-cache runs
-- parser-heavy profiles in warm-cache runs
+- parser-heavy profiles in preloaded runs
 - throughput that improves more in lesson 04 than from mmap alone
 
 ## Common Wrong Conclusion
@@ -102,7 +101,9 @@ Useful evidence for this step:
 
 ## Result Caveat
 
-Cold-cache mmap runs include disk reads and page faults. Best-effort warm runs often behave more like memory scans, but a file larger than RAM cannot be fully warm in page cache.
+Cold-dropped mmap runs include disk reads and page faults. Preloaded runs read
+the file once but do not guarantee residency. A file larger than available RAM
+cannot be described as fully memory-resident.
 
 ## Why This Matters
 

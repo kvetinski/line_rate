@@ -1,82 +1,215 @@
-# Design Notes
+# Design And Measurement Boundaries
 
-LineRate counts exact unique IPv4 addresses in very large text files. The input format is intentionally simple: one IPv4 address per line, encoded as decimal octets such as `192.168.1.1`.
+LineRate counts exact unique IPv4 addresses in newline-delimited files. The
+problem is intentionally narrow so the repository can isolate systems effects
+without hiding them behind a larger application.
 
-The project uses that small problem to study file I/O, byte parsing, concurrency strategy, memory layout, and benchmark hygiene in Go and Rust.
+## Input Contract
 
-## Input Model
+Accepted input has:
 
-The benchmark assumes:
+- one decimal IPv4 address per record;
+- exactly four octets and three dots;
+- octets in `0..=255`;
+- `LF` or `CRLF` line endings;
+- an optional final record without a newline.
 
-- one IPv4 address per line
-- newline-delimited records
-- exact decimal IPv4 syntax with four octets
-- no comments, headers, CIDR ranges, hostnames, or IPv6
+Empty input returns zero. Blank lines, whitespace, comments, headers, CIDR,
+hostnames, IPv6, excess octets, partial records, and overlong lines are errors.
+The maintained benchmark binaries, the validator, and the direct-byte parser
+stages enforce this shared contract.
 
-Final lines without a trailing newline are accepted by the implementations. Invalid IP lines are treated as errors, because silently skipping records would make benchmark results impossible to trust.
+Tutorial stages 01--03 intentionally demonstrate standard-library parsing
+before the canonical byte parser is introduced. Their library-specific edge
+semantics differ—for example, leading-zero octets are not accepted
+consistently—so their timing artifacts are instructional only and never enter
+v1 evidence. Stage 04 establishes the canonical cross-language parser
+contract used by the maintained implementations.
 
-## Parsing
+## Pipeline
 
-Both languages parse IPv4 addresses directly from bytes. The parser does not convert the line into a string and does not call a library parser such as `net.ParseIP`.
+```text
+file
+  -> map or buffered read
+  -> newline-aligned byte ranges
+  -> direct IPv4 byte parser
+  -> exact dedup state
+  -> merge/count
+  -> typed observation
+  -> validator comparison
+  -> evidence summary
+```
 
-The parser requires:
+The maintained Go and Rust benchmark binaries share this architecture, but
+their code is not forced through a cross-language abstraction. Differential
+tests check behavior instead.
 
-- exactly four decimal octets
-- exactly three dots
-- at least one digit per octet
-- octets no larger than 255
-- no extra characters after the final octet, except line endings
+## Parser Representation
 
-The parser returns a `u32`/`uint32`, which is the natural key for all dedup variants.
+The parser consumes bytes without converting a line to a string or calling a
+general address parser. It returns a `uint32`/`u32`:
 
-## mmap
+```text
+a.b.c.d -> (a << 24) | (b << 16) | (c << 8) | d
+```
 
-The benchmark maps the whole input file read-only and lets workers scan byte ranges inside that mapping. This avoids manual read buffers in the hot path and makes the OS page cache behavior visible during warm-cache and cold-cache benchmark modes.
+This key works directly in a hash set and maps directly to a bitmap bit. The
+narrow parser is justified only because its narrow contract is shared and
+tested.
 
-mmap is not assumed to be magically faster than buffered I/O. It is used here because it gives the benchmark a clear model:
+## Mapped Input
 
-- the file is addressed as a byte slice
-- parsing is independent of read-buffer boundaries
-- cold runs expose page fault and disk behavior
-- warm runs focus more on CPU and memory bandwidth
+The final parallel variants map the whole regular file read-only. Workers
+borrow ranges of one immutable byte slice. Mapping removes the buffered-reader
+boundary from the parsing loop, but it does not remove:
+
+- storage reads;
+- minor or major page faults;
+- OS page-cache policy;
+- memory bandwidth;
+- filesystem behavior.
+
+See [Unsafe-Code Invariants](unsafe_code.md) for the Rust FFI boundary and the
+external file-stability contract.
 
 ## Chunking
 
-The input byte slice is split into worker ranges. Candidate split points are moved forward to newline boundaries so no worker sees a partial line.
+Candidate splits begin near equal byte offsets and move forward to newline
+boundaries. The chunker guarantees:
 
-Chunking guarantees:
+- the first range begins at byte zero;
+- the last range ends at the slice length;
+- ranges are contiguous and non-overlapping;
+- no record is skipped or processed twice;
+- no worker starts inside a record;
+- a final record without newline remains visible;
+- empty input produces no work;
+- requesting more workers than records preserves the same answer.
 
-- the first range starts at byte `0`
-- the final range ends at `data.len()`
-- ranges are contiguous
-- no line is skipped
-- no line is processed by two workers
-- worker starts align to the first full line in the range
-- worker ends stop after a full line
-- final lines without trailing newlines are handled
-- empty files return zero unique values
-- invalid line behavior is consistent across Go and Rust
+Worker count may therefore change the number and size of ranges, but never the
+record set. Boundary tests and the cross-language smoke enforce this contract.
 
-This lets each variant share the same parsing and chunking semantics.
+## Exact Dedup Variants
 
-Boundary bugs are the highest-risk correctness class in mmap parallel scanning. The chunk tests cover empty input, many workers, boundary movement, and no skipped or duplicated bytes.
+### Atomic Bitmap
 
-## Variants
+One 512 MiB bitmap represents all `2^32` IPv4 values. Workers use atomic OR on
+shared words. The representation has fixed memory, but repeated addresses can
+concentrate writes on a small set of cache lines.
 
-`local-hashset` is optimized for huge low-cardinality files. Each worker owns a private set of parsed IP values, then the main thread merges those sets. This avoids large bitmap allocation and keeps the hot state small.
+### Worker-Local Bitmap
 
-`local-bitmap` gives each worker a private exact IPv4 bitmap. It removes synchronization from the hot path, but each worker allocates a full `2^32` bit address space bitmap. This is fast for some high-cardinality cases but expensive for low-cardinality data.
+Each worker owns a 512 MiB bitmap. Parsing uses ordinary writes, then a final
+bitmap is allocated and all local bitmaps are ORed into it.
 
-`atomic-bitmap` uses one shared exact IPv4 bitmap. Every worker sets bits using atomic read-modify-write operations. It has lower memory footprint than local bitmaps, but the hot path pays for atomics and cache-line ownership traffic.
+The approximate peak is:
 
-## Correctness
+```text
+(workers + 1) * 512 MiB
+```
 
-All variants are exact deduplication strategies. For the same valid input file, every variant returns the same unique count as the validator tool.
+This trades synchronization for allocation, zeroing, memory bandwidth, and
+merge work.
 
-The validator is intentionally simple and separate from the benchmark binaries. It uses a Go map and exists as the reference result, not as a performance target.
+### Worker-Local Hash Set
 
-Recommended correctness loop:
+Each worker inserts observed `u32` values into a private set, then the sets are
+merged. State grows with observed cardinality rather than the IPv4 universe.
+This is the central low-cardinality investigation, not a universally superior
+algorithm.
+
+### Streaming Hash Set
+
+The control variant uses a large buffered reader and one hash set. It avoids a
+mapping and provides a measurement-boundary comparison. It intentionally uses
+one worker.
+
+## Measurement Boundaries
+
+The benchmark executable reports an algorithm duration and two sub-phases.
+
+For mapped variants:
+
+```text
+outside duration: process startup, argument parsing, file open, metadata, mmap
+inside duration:  variant setup + parse/collect + merge/count
+after duration:   result serialization and process teardown
+```
+
+Page faults triggered while the mapped bytes are scanned remain inside the
+duration. Mapping creation itself is outside.
+
+The overall mapped duration includes variant setup not assigned to a sub-phase.
+For example, allocating the shared atomic bitmap occurs before its
+`parse_collect_ns` timer but remains inside `duration_ns`. Worker-local bitmap
+allocation occurs in the collect phase, and final bitmap allocation and OR are
+in the merge/count phase.
+
+For `streaming-hashset`:
+
+```text
+inside duration: file open + buffered reads + parse + set updates + final count
+```
+
+It reports the full duration as parse/collect and zero merge/count time.
+
+The outer evidence runner does not substitute subprocess wall time for the
+typed duration. Dataset generation, validation, preloading, cache dropping,
+builds, execution-order planning, and evidence serialization are outside each
+algorithm observation.
+
+Peak RSS and page-fault counters are sampled after the algorithm and are
+process-level cumulative observations, not phase-local counters.
+
+## Correctness Boundary
+
+The generator's requested cardinality is not accepted on trust. Before
+benchmarking, the separate validator scans the actual dataset and returns the
+expected count.
+
+Every benchmark observation carries expected and observed values. A count or
+file-size mismatch becomes `correctness_failed`; it cannot enter a performance
+summary.
+
+The smoke path adds whole-program differential checks:
 
 ```bash
-make run DATASET_GB=0.000001 APPROACH=step-07-local-hashset WORKERS=2
+make smoke
 ```
+
+It uses empty, edge, uniform, skewed, malformed, missing-newline, CRLF, and
+high-worker-count cases. Smoke throughput is explicitly non-authoritative.
+
+## Evidence Boundary
+
+Benchmark binaries emit one typed JSON observation. The evidence runner owns:
+
+- warm-ups and measured repetitions;
+- balanced execution order;
+- correctness classification;
+- environment and build provenance;
+- raw CSV retention;
+- robust summaries and charts;
+- checksums and atomic completion.
+
+This keeps tutorial code focused while making the final measurement protocol
+inspectable. See [Evidence And Publication Policy](evidence.md).
+
+## Linux-First Scope
+
+The maintained benchmark relies on Linux mappings, `/proc` resource data,
+sysfs probes, cgroup information, filesystem probes, and optional page-cache
+controls. Some tutorial concepts apply elsewhere, but LineRate does not claim a
+portable benchmark protocol.
+
+## Design Non-Goals
+
+- no distributed execution;
+- no service or API layer;
+- no persistent database;
+- no approximate cardinality algorithm;
+- no generic benchmark-framework abstraction;
+- no attempt to hide tutorial progression behind shared code.
+
+The repository stays focused on one exact problem so changes in memory layout,
+synchronization, and workload shape remain visible.

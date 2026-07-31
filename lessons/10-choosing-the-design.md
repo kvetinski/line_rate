@@ -2,60 +2,67 @@
 
 ## Concept
 
-The final lesson is about selection rather than implementation. LineRate has several exact designs, and the right starting point depends on workload shape.
+The final lesson is about selection rather than implementation. LineRate has several exact designs, and the right experiment depends on workload shape, memory limits, and the part of the system being measured.
 
 ## Decision Matrix
 
-| Workload Shape | Best Candidate | Why |
+These are starting hypotheses, not benchmark conclusions that transfer between machines:
+
+| Workload Shape | Starting Candidate | Hypothesis To Test |
 |---|---|---|
-| Huge file, low uniqueness | `local-hashset` | small worker-local state, tiny merge |
-| High uniqueness | bitmap variants | fixed address-space representation starts to pay off |
-| Memory-constrained machine | `streaming-hashset` or `local-hashset` | avoids full bitmap allocation |
-| Cold disk-bound run | fewer workers may be enough | disk and page faults dominate |
-| Repeated hot IPs | avoid shared atomic bitmap | repeated writes can contend on the same cache lines |
-| Need fixed memory regardless of cardinality | `atomic-bitmap` | one 512 MiB bitmap, predictable footprint |
+| Very large file, low uniqueness | `local-hashset` | small worker-local state and a small final merge may beat a fixed-size bitmap |
+| High uniqueness | bitmap variants | direct addressing may pay for its fixed memory footprint |
+| Memory-constrained machine | `streaming-hashset` or `local-hashset` | sparse state may fit where one or more full bitmaps do not |
+| Storage- or page-fault-bound run | fewer workers | more parsing concurrency may not improve the actual bottleneck |
+| Repeated hot addresses | worker-local state | shared atomic writes may create cache-line contention |
+| Need cardinality-independent state size | `atomic-bitmap` | one 512 MiB address-space bitmap gives a predictable upper bound |
 
 ## What Changes
 
-Earlier lessons changed code. This lesson changes the question from "which implementation is fastest?" to "which representation matches this dataset and machine?"
+Earlier lessons changed code. This lesson changes the question from "which implementation is fastest?" to "which representation matches this dataset, machine, and measurement boundary?"
 
 ## What Did Not Change
 
-All variants are exact for valid IPv4 input. A faster design preserves the same unique count.
+All benchmark variants must return the validator's exact count for valid input. A row with the wrong count is a correctness failure, not a fast observation.
 
 ## How To Confirm The Bottleneck
 
 Useful evidence before choosing:
 
-- dataset size and unique count from generator metadata
-- cache mode and page-fault counts
-- worker scaling curve
-- `parse_collect_ms` versus `merge_count_ms`
-- peak RSS compared with available memory
-- perf counters for cache misses, branch misses, and stalled cycles
+- dataset size, hash, distribution, and expected cardinality
+- declared cache mode, available memory, and page-fault counts
+- a worker-scaling curve with repeated observations and variability
+- `parse_collect_ns` versus `merge_count_ns`
+- peak RSS compared with the machine or container limit
+- hardware counters, when available, interpreted with their collection limitations
 
 ## Common Wrong Conclusion
 
-"The final variant is always the best one" is the wrong framing. `local-hashset` is the central low-cardinality result, but high-cardinality data and memory constraints can point to different choices.
+"The final tutorial variant is always the winner" is the wrong framing. The historical run suggests that worker-local sets are worth investigating for its low-cardinality dataset, but that evidence has incomplete provenance. High-cardinality inputs and memory limits can reverse the trade-off.
 
 ## Language Differences
 
-Go and Rust results can diverge even when the high-level design is the same. Useful hypotheses include allocator behavior, bounds-check elimination, hash map implementation, goroutine versus thread scheduling, atomic operation codegen, mmap wrapper overhead, parser implementation details, and build flags.
+Go and Rust can diverge even when the high-level design is the same. Useful hypotheses include allocator behavior, bounds-check elimination, hash-map implementation, goroutine versus thread scheduling, atomic-operation code generation, parser details, and build flags.
 
-The design choice still starts with workload shape. If both languages show the same scaling curve, the representation is probably the bigger story. If only one language diverges, the next investigation is the specific implementation path that differs.
+The design choice still starts with workload shape. Similar curves in both languages are evidence that the representation or machine is important; a divergence motivates investigation of the language-specific path. Neither observation proves a cause by itself.
 
-## Production Caveats
+Keep language rankings subordinate to the systems investigation. The portable profile is the default comparison point; native-machine builds are useful local experiments, but their compiler and CPU-target differences must stay attached to the evidence.
 
-LineRate is a benchmark and tutorial, not a production IP-processing library:
+## Limitations And Non-Goals
+
+LineRate is a Linux-first performance lab and tutorial, not a general IP-processing library:
 
 - IPv6 is out of scope.
-- Input validation is intentionally narrow.
-- mmap is not suitable for sockets, pipes, or every deployment environment.
-- bitmap variants can be too large for small containers.
-- results change with input distribution, disk, RAM, CPU, kernel, filesystem, and cache state.
+- The accepted input grammar is intentionally narrow.
+- `mmap` is not suitable for sockets, pipes, or every deployment environment.
+- Worker-local bitmaps require 512 MiB per worker before overhead.
+- Results change with input distribution, disk, RAM, CPU, kernel, filesystem, and cache state.
+- The repository currently contains no verified published run eligible for a headline throughput claim.
+
+Use `make smoke` to check cross-language correctness quickly. Use the versioned runner and publication gate before treating a performance result as evidence; see [Benchmark Methodology](09-benchmark-methodology.md) and the [Evidence Policy](../docs/evidence.md).
 
 ## Takeaway
 
-Choose the representation after measuring the data shape. The strongest optimization in LineRate is matching memory layout to the workload, not applying one trick everywhere.
+Choose the representation after measuring data shape and system constraints. LineRate's durable lesson is that memory layout, synchronization, and workload shape interact; no single optimization wins everywhere.
 
 Back to the [lesson index](README.md).
