@@ -73,9 +73,9 @@ run_quiet_in_dir() {
   set -e
 
   if (( exit_code == 0 )); then
-    print_row "$label" "ok" "${dir#$repo_root/}"
+    print_row "$label" "ok" "${dir#"$repo_root"/}"
   else
-    print_row "$label" "failed" "${dir#$repo_root/}"
+    print_row "$label" "failed" "${dir#"$repo_root"/}"
     echo
     echo "$output"
     exit "$exit_code"
@@ -93,9 +93,9 @@ capture_quiet_in_dir() {
   set -e
 
   if (( exit_code == 0 )); then
-    print_row "$label" "ok" "${dir#$repo_root/}"
+    print_row "$label" "ok" "${dir#"$repo_root"/}"
   else
-    print_row "$label" "failed" "${dir#$repo_root/}"
+    print_row "$label" "failed" "${dir#"$repo_root"/}"
     echo
     echo "$captured_output"
     exit "$exit_code"
@@ -361,7 +361,7 @@ required_disk_gib="${CHECK_DISK_GIB:-$(ceil_gib_with_margin "$dataset_gb")}"
 section "Run plan"
 print_row "Field" "Value" "Details"
 print_row "----------------------" "------------------------------" "------------------------------"
-print_row "dataset_gb" "$dataset_gb" "${dataset_file#$repo_root/}"
+print_row "dataset_gb" "$dataset_gb" "${dataset_file#"$repo_root"/}"
 print_row "unique" "$dataset_unique" "$dataset_unique_source"
 print_row "approach" "$canonical_approach" "${variants:-$step_name}"
 print_row "workers" "$workers" "chosen automatically unless WORKERS is set"
@@ -395,7 +395,7 @@ fi
 if (( generate_dataset == 1 )); then
   if [[ -f "$dataset_file" && "$force_generate" != "1" ]]; then
     verify_reusable_dataset_metadata
-    print_row "dataset" "exists" "${dataset_file#$repo_root/}"
+    print_row "dataset" "exists" "${dataset_file#"$repo_root"/}"
   else
     run_quiet_in_dir \
       "generate dataset" \
@@ -474,20 +474,20 @@ metadata_file="$(awk '/manifest[.]json$/ { print; exit }' "$bench_paths")"
   cat "$bench_log"
   exit 1
 }
-print_row "benchmark" "ok" "${result_csv#$repo_root/}"
+print_row "benchmark" "ok" "${result_csv#"$repo_root"/}"
 if [[ -n "${metadata_file:-}" ]]; then
-  print_row "manifest" "ok" "${metadata_file#$repo_root/}"
+  print_row "manifest" "ok" "${metadata_file#"$repo_root"/}"
 fi
 
 chart_path="$run_dir/throughput.svg"
-print_row "chart" "ok" "${chart_path#$repo_root/}"
+print_row "chart" "ok" "${chart_path#"$repo_root"/}"
 section "Results"
 cat "$run_dir/summary.md"
 
 section "Artifacts"
 print_row "Artifact" "Ready" "Path"
 print_row "----------------------" "------------------------------" "------------------------------"
-print_row "csv" "yes" "${result_csv#$repo_root/}"
-print_row "chart" "yes" "${chart_path#$repo_root/}"
-print_row "manifest" "yes" "${metadata_file#$repo_root/}"
-print_row "checksums" "yes" "${run_dir#$repo_root/}/checksums.sha256"
+print_row "csv" "yes" "${result_csv#"$repo_root"/}"
+print_row "chart" "yes" "${chart_path#"$repo_root"/}"
+print_row "manifest" "yes" "${metadata_file#"$repo_root"/}"
+print_row "checksums" "yes" "${run_dir#"$repo_root"/}/checksums.sha256"

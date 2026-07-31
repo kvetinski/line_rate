@@ -170,10 +170,10 @@ for chart_csv in \
   "$repo_root/results/curated/lowcard_100gib_local_hashset.csv" \
   "$repo_root/results/curated/highcard_1gib_variants.csv"; do
   if [[ -f "$chart_csv" ]]; then
-    print_row "chart input" "ok" "${chart_csv#$repo_root/}"
+    print_row "chart input" "ok" "${chart_csv#"$repo_root"/}"
   else
     mark_fail
-    print_row "chart input" "failed" "${chart_csv#$repo_root/}"
+    print_row "chart input" "failed" "${chart_csv#"$repo_root"/}"
   fi
 done
 
