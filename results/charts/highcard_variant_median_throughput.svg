@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="600" viewBox="0 0 1120 600" role="img" aria-labelledby="historical-high-cardinality-variants-title historical-high-cardinality-variants-description">
+<title id="historical-high-cardinality-variants-title">Historical exploratory evidence with incomplete environment provenance. High-cardinality variant comparison.</title>
+<desc id="historical-high-cardinality-variants-description">Historical exploratory evidence with incomplete environment provenance. Each bar is the worker configuration with the highest median throughput for a variant. Bar titles report workers, median, interquartile range, and sample count n.</desc>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<style>text{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}</style>
+<text x="34.0" y="42.0" font-size="24" font-weight="700" text-anchor="start" fill="#1f2937">Historical Exploratory High-Cardinality Variants</text>
+<text x="34.0" y="66.0" font-size="14" font-weight="400" text-anchor="start" fill="#64748b">Historical exploratory evidence with incomplete environment provenance.</text>
+<rect x="915.0" y="23.0" width="14.0" height="14.0" rx="3" fill="#1f77b4"/>
+<text x="937.0" y="34.0" font-size="14" font-weight="400" text-anchor="start" fill="#1f2937">Rust</text>
+<rect x="1003.0" y="23.0" width="14.0" height="14.0" rx="3" fill="#d95f02"/>
+<text x="1025.0" y="34.0" font-size="14" font-weight="400" text-anchor="start" fill="#1f2937">Go</text>
+<line x1="82.0" y1="484.0" x2="1078.0" y2="484.0" stroke="#d9dee7" stroke-width="1"/>
+<text x="70.0" y="488.0" font-size="12" font-weight="400" text-anchor="end" fill="#64748b">0.0</text>
+<line x1="82.0" y1="387.0" x2="1078.0" y2="387.0" stroke="#d9dee7" stroke-width="1"/>
+<text x="70.0" y="391.0" font-size="12" font-weight="400" text-anchor="end" fill="#64748b">0.2</text>
+<line x1="82.0" y1="290.0" x2="1078.0" y2="290.0" stroke="#d9dee7" stroke-width="1"/>
+<text x="70.0" y="294.0" font-size="12" font-weight="400" text-anchor="end" fill="#64748b">0.5</text>
+<line x1="82.0" y1="193.0" x2="1078.0" y2="193.0" stroke="#d9dee7" stroke-width="1"/>
+<text x="70.0" y="197.0" font-size="12" font-weight="400" text-anchor="end" fill="#64748b">0.8</text>
+<line x1="82.0" y1="96.0" x2="1078.0" y2="96.0" stroke="#d9dee7" stroke-width="1"/>
+<text x="70.0" y="100.0" font-size="12" font-weight="400" text-anchor="end" fill="#64748b">1.0</text>
+<line x1="82.0" y1="96.0" x2="82.0" y2="484.0" stroke="#94a3b8" stroke-width="1.2"/>
+<line x1="82.0" y1="484.0" x2="1078.0" y2="484.0" stroke="#94a3b8" stroke-width="1.2"/>
+<g role="img">
+<title>1 GiB high-card, rust, atomic-bitmap, workers=16: median 0.9925 GiB/s, IQR 0.9925–0.9925 GiB/s, n=1</title>
+<rect x="197.0" y="98.9" width="46.0" height="385.1" rx="5" fill="#1f77b4"/>
+<text x="220.0" y="291.5" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 220.0 291.5)">0.99</text>
+</g>
+<text x="220.0" y="506.0" font-size="10" font-weight="400" text-anchor="middle" fill="#64748b">w16 · n=1</text>
+<g role="img">
+<title>1 GiB high-card, go, atomic-bitmap, workers=16: median 0.8895 GiB/s, IQR 0.8895–0.8895 GiB/s, n=1</title>
+<rect x="253.0" y="138.9" width="46.0" height="345.1" rx="5" fill="#d95f02"/>
+<text x="276.0" y="311.4" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 276.0 311.4)">0.89</text>
+</g>
+<text x="276.0" y="506.0" font-size="10" font-weight="400" text-anchor="middle" fill="#64748b">w16 · n=1</text>
+<text x="248.0" y="532.0" font-size="12" font-weight="700" text-anchor="middle" fill="#1f2937">atomic bitmap</text>
+<g role="img">
+<title>1 GiB high-card, rust, local-bitmap, workers=4: median 0.2301 GiB/s, IQR 0.2301–0.2301 GiB/s, n=1</title>
+<rect x="529.0" y="394.7" width="46.0" height="89.3" rx="5" fill="#1f77b4"/>
+<text x="552.0" y="439.4" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 552.0 439.4)">0.23</text>
+</g>
+<text x="552.0" y="506.0" font-size="10" font-weight="400" text-anchor="middle" fill="#64748b">w4 · n=1</text>
+<g role="img">
+<title>1 GiB high-card, go, local-bitmap, workers=4: median 0.2304 GiB/s, IQR 0.2304–0.2304 GiB/s, n=1</title>
+<rect x="585.0" y="394.6" width="46.0" height="89.4" rx="5" fill="#d95f02"/>
+<text x="608.0" y="439.3" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 608.0 439.3)">0.23</text>
+</g>
+<text x="608.0" y="506.0" font-size="10" font-weight="400" text-anchor="middle" fill="#64748b">w4 · n=1</text>
+<text x="580.0" y="532.0" font-size="12" font-weight="700" text-anchor="middle" fill="#1f2937">local bitmap</text>
+<g role="img">
+<title>1 GiB high-card, rust, local-hashset, workers=8: median 0.4817 GiB/s, IQR 0.4817–0.4817 GiB/s, n=1</title>
+<rect x="861.0" y="297.1" width="46.0" height="186.9" rx="5" fill="#1f77b4"/>
+<text x="884.0" y="390.6" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 884.0 390.6)">0.48</text>
+</g>
+<text x="884.0" y="506.0" font-size="10" font-weight="400" text-anchor="middle" fill="#64748b">w8 · n=1</text>
+<g role="img">
+<title>1 GiB high-card, go, local-hashset, workers=8: median 0.4260 GiB/s, IQR 0.4260–0.4260 GiB/s, n=1</title>
+<rect x="917.0" y="318.7" width="46.0" height="165.3" rx="5" fill="#d95f02"/>
+<text x="940.0" y="401.4" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 940.0 401.4)">0.43</text>
+</g>
+<text x="940.0" y="506.0" font-size="10" font-weight="400" text-anchor="middle" fill="#64748b">w8 · n=1</text>
+<text x="912.0" y="532.0" font-size="12" font-weight="700" text-anchor="middle" fill="#1f2937">local hashset</text>
+<text x="580.0" y="566.0" font-size="17" font-weight="700" text-anchor="middle" fill="#1f2937">1 GiB high-card</text>
+<text x="20.0" y="290.0" font-size="13" text-anchor="middle" fill="#64748b" transform="rotate(-90 20.0 290.0)">Throughput, GiB/s</text>
+</svg>

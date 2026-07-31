@@ -1,8 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1380" viewBox="0 0 1080 1380" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1380" viewBox="0 0 1080 1380" role="img" aria-labelledby="historical-worker-scaling-title historical-worker-scaling-description">
+<title id="historical-worker-scaling-title">Historical exploratory evidence with incomplete environment provenance. Local-hashset worker scaling.</title>
+<desc id="historical-worker-scaling-description">Historical exploratory evidence with incomplete environment provenance. Bars show median throughput for each worker configuration. Bar titles report median, interquartile range, and sample count n.</desc>
 <rect width="100%" height="100%" fill="#ffffff"/>
 <style>text{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}</style>
-<text x="34.0" y="42.0" font-size="24" font-weight="700" text-anchor="start" fill="#1f2937">Worker Scaling</text>
-<text x="34.0" y="66.0" font-size="14" font-weight="400" text-anchor="start" fill="#64748b">Best observed historical row by worker count for local-hashset</text>
+<text x="34.0" y="42.0" font-size="24" font-weight="700" text-anchor="start" fill="#1f2937">Historical Exploratory Worker Scaling</text>
+<text x="34.0" y="66.0" font-size="14" font-weight="400" text-anchor="start" fill="#64748b">Historical exploratory evidence with incomplete environment provenance.</text>
 <rect x="875.0" y="23.0" width="14.0" height="14.0" rx="3" fill="#1f77b4"/>
 <text x="897.0" y="34.0" font-size="14" font-weight="400" text-anchor="start" fill="#1f2937">Rust</text>
 <rect x="963.0" y="23.0" width="14.0" height="14.0" rx="3" fill="#d95f02"/>
@@ -22,46 +24,130 @@
 <line x1="82.0" y1="418.0" x2="1038.0" y2="418.0" stroke="#94a3b8" stroke-width="1.2"/>
 <line x1="150.3" y1="418.0" x2="150.3" y2="424.0" stroke="#94a3b8" stroke-width="1"/>
 <text x="150.3" y="442.0" font-size="12" font-weight="400" text-anchor="middle" fill="#64748b">1</text>
-<rect x="114.0" y="376.4" width="32.8" height="41.6" rx="4" fill="#1f77b4"/>
-<text x="130.4" y="397.2" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 130.4 397.2)">0.40</text>
-<rect x="153.8" y="389.8" width="32.8" height="28.2" rx="4" fill="#d95f02"/>
-<text x="170.2" y="403.9" font-size="9" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 170.2 403.9)">0.27</text>
+<g role="img">
+<title>1 GiB, rust, local-hashset, workers=1: median 0.3960 GiB/s, IQR 0.3922–0.4001 GiB/s, n=3</title>
+<rect x="114.0" y="376.8" width="32.8" height="41.2" rx="4" fill="#1f77b4"/>
+<line x1="130.4" y1="376.4" x2="130.4" y2="377.2" stroke="#111827" stroke-width="1.5" data-stat="iqr"/>
+<line x1="119.3" y1="376.4" x2="141.5" y2="376.4" stroke="#111827" stroke-width="1.5" data-stat="iqr-q3"/>
+<line x1="119.3" y1="377.2" x2="141.5" y2="377.2" stroke="#111827" stroke-width="1.5" data-stat="iqr-q1"/>
+<text x="130.4" y="397.4" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 130.4 397.4)">0.40</text>
+</g>
+<g role="img">
+<title>1 GiB, go, local-hashset, workers=1: median 0.2694 GiB/s, IQR 0.2684–0.2716 GiB/s, n=3</title>
+<rect x="153.8" y="390.0" width="32.8" height="28.0" rx="4" fill="#d95f02"/>
+<line x1="170.2" y1="389.8" x2="170.2" y2="390.1" stroke="#111827" stroke-width="1.5" data-stat="iqr"/>
+<line x1="159.0" y1="389.8" x2="181.3" y2="389.8" stroke="#111827" stroke-width="1.5" data-stat="iqr-q3"/>
+<line x1="159.0" y1="390.1" x2="181.3" y2="390.1" stroke="#111827" stroke-width="1.5" data-stat="iqr-q1"/>
+<text x="170.2" y="404.0" font-size="9" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 170.2 404.0)">0.27</text>
+</g>
 <line x1="286.9" y1="418.0" x2="286.9" y2="424.0" stroke="#94a3b8" stroke-width="1"/>
 <text x="286.9" y="442.0" font-size="12" font-weight="400" text-anchor="middle" fill="#64748b">2</text>
+<g role="img">
+<title>1 GiB, rust, local-hashset, workers=2: median 0.7358 GiB/s, IQR 0.7287–0.7359 GiB/s, n=3</title>
 <rect x="250.6" y="341.5" width="32.8" height="76.5" rx="4" fill="#1f77b4"/>
+<line x1="267.0" y1="341.5" x2="267.0" y2="342.2" stroke="#111827" stroke-width="1.5" data-stat="iqr"/>
+<line x1="255.8" y1="341.5" x2="278.1" y2="341.5" stroke="#111827" stroke-width="1.5" data-stat="iqr-q3"/>
+<line x1="255.8" y1="342.2" x2="278.1" y2="342.2" stroke="#111827" stroke-width="1.5" data-stat="iqr-q1"/>
 <text x="267.0" y="379.7" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 267.0 379.7)">0.74</text>
-<rect x="290.4" y="364.6" width="32.8" height="53.4" rx="4" fill="#d95f02"/>
-<text x="306.7" y="391.3" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 306.7 391.3)">0.51</text>
+</g>
+<g role="img">
+<title>1 GiB, go, local-hashset, workers=2: median 0.5109 GiB/s, IQR 0.5100–0.5134 GiB/s, n=3</title>
+<rect x="290.4" y="364.9" width="32.8" height="53.1" rx="4" fill="#d95f02"/>
+<line x1="306.7" y1="364.6" x2="306.7" y2="365.0" stroke="#111827" stroke-width="1.5" data-stat="iqr"/>
+<line x1="295.6" y1="364.6" x2="317.9" y2="364.6" stroke="#111827" stroke-width="1.5" data-stat="iqr-q3"/>
+<line x1="295.6" y1="365.0" x2="317.9" y2="365.0" stroke="#111827" stroke-width="1.5" data-stat="iqr-q1"/>
+<text x="306.7" y="391.4" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 306.7 391.4)">0.51</text>
+</g>
 <line x1="423.4" y1="418.0" x2="423.4" y2="424.0" stroke="#94a3b8" stroke-width="1"/>
 <text x="423.4" y="442.0" font-size="12" font-weight="400" text-anchor="middle" fill="#64748b">4</text>
-<rect x="387.2" y="281.0" width="32.8" height="137.0" rx="4" fill="#1f77b4"/>
-<text x="403.5" y="349.5" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 403.5 349.5)">1.32</text>
-<rect x="426.9" y="317.6" width="32.8" height="100.4" rx="4" fill="#d95f02"/>
-<text x="443.3" y="367.8" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 443.3 367.8)">0.97</text>
+<g role="img">
+<title>1 GiB, rust, local-hashset, workers=4: median 1.3049 GiB/s, IQR 1.2252–1.3176 GiB/s, n=3</title>
+<rect x="387.2" y="282.3" width="32.8" height="135.7" rx="4" fill="#1f77b4"/>
+<line x1="403.5" y1="281.0" x2="403.5" y2="290.6" stroke="#111827" stroke-width="1.5" data-stat="iqr"/>
+<line x1="392.4" y1="281.0" x2="414.7" y2="281.0" stroke="#111827" stroke-width="1.5" data-stat="iqr-q3"/>
+<line x1="392.4" y1="290.6" x2="414.7" y2="290.6" stroke="#111827" stroke-width="1.5" data-stat="iqr-q1"/>
+<text x="403.5" y="350.1" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 403.5 350.1)">1.30</text>
+</g>
+<g role="img">
+<title>1 GiB, go, local-hashset, workers=4: median 0.9426 GiB/s, IQR 0.9214–0.9651 GiB/s, n=3</title>
+<rect x="426.9" y="320.0" width="32.8" height="98.0" rx="4" fill="#d95f02"/>
+<line x1="443.3" y1="317.6" x2="443.3" y2="322.2" stroke="#111827" stroke-width="1.5" data-stat="iqr"/>
+<line x1="432.2" y1="317.6" x2="454.5" y2="317.6" stroke="#111827" stroke-width="1.5" data-stat="iqr-q3"/>
+<line x1="432.2" y1="322.2" x2="454.5" y2="322.2" stroke="#111827" stroke-width="1.5" data-stat="iqr-q1"/>
+<text x="443.3" y="369.0" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 443.3 369.0)">0.94</text>
+</g>
 <line x1="560.0" y1="418.0" x2="560.0" y2="424.0" stroke="#94a3b8" stroke-width="1"/>
 <text x="560.0" y="442.0" font-size="12" font-weight="400" text-anchor="middle" fill="#64748b">8</text>
-<rect x="523.7" y="150.5" width="32.8" height="267.5" rx="4" fill="#1f77b4"/>
-<text x="540.1" y="284.3" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 540.1 284.3)">2.57</text>
-<rect x="563.5" y="236.6" width="32.8" height="181.4" rx="4" fill="#d95f02"/>
-<text x="579.9" y="327.3" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 579.9 327.3)">1.74</text>
+<g role="img">
+<title>1 GiB, rust, local-hashset, workers=8: median 1.9317 GiB/s, IQR 1.8763–2.5721 GiB/s, n=3</title>
+<rect x="523.7" y="217.1" width="32.8" height="200.9" rx="4" fill="#1f77b4"/>
+<line x1="540.1" y1="150.5" x2="540.1" y2="222.9" stroke="#111827" stroke-width="1.5" data-stat="iqr"/>
+<line x1="529.0" y1="150.5" x2="551.3" y2="150.5" stroke="#111827" stroke-width="1.5" data-stat="iqr-q3"/>
+<line x1="529.0" y1="222.9" x2="551.3" y2="222.9" stroke="#111827" stroke-width="1.5" data-stat="iqr-q1"/>
+<text x="540.1" y="317.6" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 540.1 317.6)">1.93</text>
+</g>
+<g role="img">
+<title>1 GiB, go, local-hashset, workers=8: median 1.5883 GiB/s, IQR 1.4971–1.7441 GiB/s, n=3</title>
+<rect x="563.5" y="252.8" width="32.8" height="165.2" rx="4" fill="#d95f02"/>
+<line x1="579.9" y1="236.6" x2="579.9" y2="262.3" stroke="#111827" stroke-width="1.5" data-stat="iqr"/>
+<line x1="568.7" y1="236.6" x2="591.0" y2="236.6" stroke="#111827" stroke-width="1.5" data-stat="iqr-q3"/>
+<line x1="568.7" y1="262.3" x2="591.0" y2="262.3" stroke="#111827" stroke-width="1.5" data-stat="iqr-q1"/>
+<text x="579.9" y="335.4" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 579.9 335.4)">1.59</text>
+</g>
 <line x1="696.6" y1="418.0" x2="696.6" y2="424.0" stroke="#94a3b8" stroke-width="1"/>
 <text x="696.6" y="442.0" font-size="12" font-weight="400" text-anchor="middle" fill="#64748b">16</text>
-<rect x="660.3" y="139.3" width="32.8" height="278.7" rx="4" fill="#1f77b4"/>
-<text x="676.7" y="278.7" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 676.7 278.7)">2.68</text>
-<rect x="700.1" y="213.7" width="32.8" height="204.3" rx="4" fill="#d95f02"/>
-<text x="716.5" y="315.9" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 716.5 315.9)">1.96</text>
+<g role="img">
+<title>1 GiB, rust, local-hashset, workers=16: median 2.6533 GiB/s, IQR 2.4557–2.6794 GiB/s, n=3</title>
+<rect x="660.3" y="142.1" width="32.8" height="275.9" rx="4" fill="#1f77b4"/>
+<line x1="676.7" y1="139.3" x2="676.7" y2="162.6" stroke="#111827" stroke-width="1.5" data-stat="iqr"/>
+<line x1="665.5" y1="139.3" x2="687.8" y2="139.3" stroke="#111827" stroke-width="1.5" data-stat="iqr-q3"/>
+<line x1="665.5" y1="162.6" x2="687.8" y2="162.6" stroke="#111827" stroke-width="1.5" data-stat="iqr-q1"/>
+<text x="676.7" y="280.0" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 676.7 280.0)">2.65</text>
+</g>
+<g role="img">
+<title>1 GiB, go, local-hashset, workers=16: median 1.9114 GiB/s, IQR 1.6528–1.9640 GiB/s, n=3</title>
+<rect x="700.1" y="219.2" width="32.8" height="198.8" rx="4" fill="#d95f02"/>
+<line x1="716.5" y1="213.7" x2="716.5" y2="246.1" stroke="#111827" stroke-width="1.5" data-stat="iqr"/>
+<line x1="705.3" y1="213.7" x2="727.6" y2="213.7" stroke="#111827" stroke-width="1.5" data-stat="iqr-q3"/>
+<line x1="705.3" y1="246.1" x2="727.6" y2="246.1" stroke="#111827" stroke-width="1.5" data-stat="iqr-q1"/>
+<text x="716.5" y="318.6" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 716.5 318.6)">1.91</text>
+</g>
 <line x1="833.1" y1="418.0" x2="833.1" y2="424.0" stroke="#94a3b8" stroke-width="1"/>
 <text x="833.1" y="442.0" font-size="12" font-weight="400" text-anchor="middle" fill="#64748b">24</text>
-<rect x="796.9" y="146.2" width="32.8" height="271.8" rx="4" fill="#1f77b4"/>
-<text x="813.3" y="282.1" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 813.3 282.1)">2.61</text>
-<rect x="836.6" y="229.9" width="32.8" height="188.1" rx="4" fill="#d95f02"/>
-<text x="853.0" y="323.9" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 853.0 323.9)">1.81</text>
+<g role="img">
+<title>1 GiB, rust, local-hashset, workers=24: median 2.5911 GiB/s, IQR 2.5904–2.6130 GiB/s, n=3</title>
+<rect x="796.9" y="148.5" width="32.8" height="269.5" rx="4" fill="#1f77b4"/>
+<line x1="813.3" y1="146.2" x2="813.3" y2="148.6" stroke="#111827" stroke-width="1.5" data-stat="iqr"/>
+<line x1="802.1" y1="146.2" x2="824.4" y2="146.2" stroke="#111827" stroke-width="1.5" data-stat="iqr-q3"/>
+<line x1="802.1" y1="148.6" x2="824.4" y2="148.6" stroke="#111827" stroke-width="1.5" data-stat="iqr-q1"/>
+<text x="813.3" y="283.3" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 813.3 283.3)">2.59</text>
+</g>
+<g role="img">
+<title>1 GiB, go, local-hashset, workers=24: median 1.7599 GiB/s, IQR 1.7348–1.8089 GiB/s, n=3</title>
+<rect x="836.6" y="235.0" width="32.8" height="183.0" rx="4" fill="#d95f02"/>
+<line x1="853.0" y1="229.9" x2="853.0" y2="237.6" stroke="#111827" stroke-width="1.5" data-stat="iqr"/>
+<line x1="841.9" y1="229.9" x2="864.2" y2="229.9" stroke="#111827" stroke-width="1.5" data-stat="iqr-q3"/>
+<line x1="841.9" y1="237.6" x2="864.2" y2="237.6" stroke="#111827" stroke-width="1.5" data-stat="iqr-q1"/>
+<text x="853.0" y="326.5" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 853.0 326.5)">1.76</text>
+</g>
 <line x1="969.7" y1="418.0" x2="969.7" y2="424.0" stroke="#94a3b8" stroke-width="1"/>
 <text x="969.7" y="442.0" font-size="12" font-weight="400" text-anchor="middle" fill="#64748b">32</text>
-<rect x="933.4" y="142.9" width="32.8" height="275.1" rx="4" fill="#1f77b4"/>
-<text x="949.8" y="280.5" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 949.8 280.5)">2.65</text>
-<rect x="973.2" y="228.8" width="32.8" height="189.2" rx="4" fill="#d95f02"/>
-<text x="989.6" y="323.4" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 989.6 323.4)">1.82</text>
+<g role="img">
+<title>1 GiB, rust, local-hashset, workers=32: median 2.4262 GiB/s, IQR 2.3866–2.6451 GiB/s, n=3</title>
+<rect x="933.4" y="165.7" width="32.8" height="252.3" rx="4" fill="#1f77b4"/>
+<line x1="949.8" y1="142.9" x2="949.8" y2="169.8" stroke="#111827" stroke-width="1.5" data-stat="iqr"/>
+<line x1="938.7" y1="142.9" x2="961.0" y2="142.9" stroke="#111827" stroke-width="1.5" data-stat="iqr-q3"/>
+<line x1="938.7" y1="169.8" x2="961.0" y2="169.8" stroke="#111827" stroke-width="1.5" data-stat="iqr-q1"/>
+<text x="949.8" y="291.8" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 949.8 291.8)">2.43</text>
+</g>
+<g role="img">
+<title>1 GiB, go, local-hashset, workers=32: median 1.7725 GiB/s, IQR 1.7603–1.8189 GiB/s, n=3</title>
+<rect x="973.2" y="233.7" width="32.8" height="184.3" rx="4" fill="#d95f02"/>
+<line x1="989.6" y1="228.8" x2="989.6" y2="234.9" stroke="#111827" stroke-width="1.5" data-stat="iqr"/>
+<line x1="978.5" y1="228.8" x2="1000.7" y2="228.8" stroke="#111827" stroke-width="1.5" data-stat="iqr-q3"/>
+<line x1="978.5" y1="234.9" x2="1000.7" y2="234.9" stroke="#111827" stroke-width="1.5" data-stat="iqr-q1"/>
+<text x="989.6" y="325.8" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 989.6 325.8)">1.77</text>
+</g>
 <text x="82.0" y="504.0" font-size="18" font-weight="700" text-anchor="start" fill="#1f2937">10 GiB</text>
 <line x1="82.0" y1="840.0" x2="1038.0" y2="840.0" stroke="#d9dee7" stroke-width="1"/>
 <text x="70.0" y="844.0" font-size="12" font-weight="400" text-anchor="end" fill="#64748b">0.0</text>
@@ -77,34 +163,64 @@
 <line x1="82.0" y1="840.0" x2="1038.0" y2="840.0" stroke="#94a3b8" stroke-width="1.2"/>
 <line x1="150.3" y1="840.0" x2="150.3" y2="846.0" stroke="#94a3b8" stroke-width="1"/>
 <text x="150.3" y="864.0" font-size="12" font-weight="400" text-anchor="middle" fill="#64748b">1</text>
+<g role="img">
+<title>10 GiB, rust, local-hashset, workers=1: median 0.2999 GiB/s, IQR 0.2999–0.2999 GiB/s, n=1</title>
 <rect x="114.0" y="808.8" width="32.8" height="31.2" rx="4" fill="#1f77b4"/>
 <text x="130.4" y="824.4" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 130.4 824.4)">0.30</text>
+</g>
+<g role="img">
+<title>10 GiB, go, local-hashset, workers=1: median 0.2412 GiB/s, IQR 0.2412–0.2412 GiB/s, n=1</title>
 <rect x="153.8" y="814.9" width="32.8" height="25.1" rx="4" fill="#d95f02"/>
 <text x="170.2" y="827.5" font-size="8" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 170.2 827.5)">0.24</text>
+</g>
 <line x1="286.9" y1="840.0" x2="286.9" y2="846.0" stroke="#94a3b8" stroke-width="1"/>
 <text x="286.9" y="864.0" font-size="12" font-weight="400" text-anchor="middle" fill="#64748b">2</text>
+<g role="img">
+<title>10 GiB, rust, local-hashset, workers=2: median 0.5551 GiB/s, IQR 0.5551–0.5551 GiB/s, n=1</title>
 <rect x="250.6" y="782.3" width="32.8" height="57.7" rx="4" fill="#1f77b4"/>
 <text x="267.0" y="811.1" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 267.0 811.1)">0.56</text>
+</g>
+<g role="img">
+<title>10 GiB, go, local-hashset, workers=2: median 0.4504 GiB/s, IQR 0.4504–0.4504 GiB/s, n=1</title>
 <rect x="290.4" y="793.2" width="32.8" height="46.8" rx="4" fill="#d95f02"/>
 <text x="306.7" y="816.6" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 306.7 816.6)">0.45</text>
+</g>
 <line x1="423.4" y1="840.0" x2="423.4" y2="846.0" stroke="#94a3b8" stroke-width="1"/>
 <text x="423.4" y="864.0" font-size="12" font-weight="400" text-anchor="middle" fill="#64748b">4</text>
+<g role="img">
+<title>10 GiB, rust, local-hashset, workers=4: median 1.0306 GiB/s, IQR 1.0306–1.0306 GiB/s, n=1</title>
 <rect x="387.2" y="732.8" width="32.8" height="107.2" rx="4" fill="#1f77b4"/>
 <text x="403.5" y="786.4" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 403.5 786.4)">1.03</text>
+</g>
+<g role="img">
+<title>10 GiB, go, local-hashset, workers=4: median 0.8241 GiB/s, IQR 0.8241–0.8241 GiB/s, n=1</title>
 <rect x="426.9" y="754.3" width="32.8" height="85.7" rx="4" fill="#d95f02"/>
 <text x="443.3" y="797.1" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 443.3 797.1)">0.82</text>
+</g>
 <line x1="560.0" y1="840.0" x2="560.0" y2="846.0" stroke="#94a3b8" stroke-width="1"/>
 <text x="560.0" y="864.0" font-size="12" font-weight="400" text-anchor="middle" fill="#64748b">8</text>
+<g role="img">
+<title>10 GiB, rust, local-hashset, workers=8: median 1.7457 GiB/s, IQR 1.7457–1.7457 GiB/s, n=1</title>
 <rect x="523.7" y="658.4" width="32.8" height="181.6" rx="4" fill="#1f77b4"/>
 <text x="540.1" y="749.2" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 540.1 749.2)">1.75</text>
+</g>
+<g role="img">
+<title>10 GiB, go, local-hashset, workers=8: median 1.4097 GiB/s, IQR 1.4097–1.4097 GiB/s, n=1</title>
 <rect x="563.5" y="693.4" width="32.8" height="146.6" rx="4" fill="#d95f02"/>
 <text x="579.9" y="766.7" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 579.9 766.7)">1.41</text>
+</g>
 <line x1="696.6" y1="840.0" x2="696.6" y2="846.0" stroke="#94a3b8" stroke-width="1"/>
 <text x="696.6" y="864.0" font-size="12" font-weight="400" text-anchor="middle" fill="#64748b">16</text>
+<g role="img">
+<title>10 GiB, rust, local-hashset, workers=16: median 1.9106 GiB/s, IQR 1.9106–1.9106 GiB/s, n=1</title>
 <rect x="660.3" y="641.3" width="32.8" height="198.7" rx="4" fill="#1f77b4"/>
 <text x="676.7" y="740.6" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 676.7 740.6)">1.91</text>
+</g>
+<g role="img">
+<title>10 GiB, go, local-hashset, workers=16: median 1.6749 GiB/s, IQR 1.6749–1.6749 GiB/s, n=1</title>
 <rect x="700.1" y="665.8" width="32.8" height="174.2" rx="4" fill="#d95f02"/>
 <text x="716.5" y="752.9" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 716.5 752.9)">1.67</text>
+</g>
 <line x1="833.1" y1="840.0" x2="833.1" y2="846.0" stroke="#94a3b8" stroke-width="1"/>
 <text x="833.1" y="864.0" font-size="12" font-weight="400" text-anchor="middle" fill="#64748b">24</text>
 <line x1="969.7" y1="840.0" x2="969.7" y2="846.0" stroke="#94a3b8" stroke-width="1"/>
@@ -130,16 +246,28 @@
 <text x="423.4" y="1286.0" font-size="12" font-weight="400" text-anchor="middle" fill="#64748b">4</text>
 <line x1="560.0" y1="1262.0" x2="560.0" y2="1268.0" stroke="#94a3b8" stroke-width="1"/>
 <text x="560.0" y="1286.0" font-size="12" font-weight="400" text-anchor="middle" fill="#64748b">8</text>
+<g role="img">
+<title>100 GiB, rust, local-hashset, workers=8: median 1.5245 GiB/s, IQR 1.5245–1.5245 GiB/s, n=1</title>
 <rect x="523.7" y="1103.5" width="32.8" height="158.5" rx="4" fill="#1f77b4"/>
 <text x="540.1" y="1182.7" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 540.1 1182.7)">1.52</text>
+</g>
+<g role="img">
+<title>100 GiB, go, local-hashset, workers=8: median 1.2695 GiB/s, IQR 1.2695–1.2695 GiB/s, n=1</title>
 <rect x="563.5" y="1130.0" width="32.8" height="132.0" rx="4" fill="#d95f02"/>
 <text x="579.9" y="1196.0" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 579.9 1196.0)">1.27</text>
+</g>
 <line x1="696.6" y1="1262.0" x2="696.6" y2="1268.0" stroke="#94a3b8" stroke-width="1"/>
 <text x="696.6" y="1286.0" font-size="12" font-weight="400" text-anchor="middle" fill="#64748b">16</text>
+<g role="img">
+<title>100 GiB, rust, local-hashset, workers=16: median 1.6561 GiB/s, IQR 1.6561–1.6561 GiB/s, n=1</title>
 <rect x="660.3" y="1089.8" width="32.8" height="172.2" rx="4" fill="#1f77b4"/>
 <text x="676.7" y="1175.9" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 676.7 1175.9)">1.66</text>
+</g>
+<g role="img">
+<title>100 GiB, go, local-hashset, workers=16: median 1.4483 GiB/s, IQR 1.4483–1.4483 GiB/s, n=1</title>
 <rect x="700.1" y="1111.4" width="32.8" height="150.6" rx="4" fill="#d95f02"/>
 <text x="716.5" y="1186.7" font-size="10" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="#111827" transform="rotate(-90 716.5 1186.7)">1.45</text>
+</g>
 <line x1="833.1" y1="1262.0" x2="833.1" y2="1268.0" stroke="#94a3b8" stroke-width="1"/>
 <text x="833.1" y="1286.0" font-size="12" font-weight="400" text-anchor="middle" fill="#64748b">24</text>
 <line x1="969.7" y1="1262.0" x2="969.7" y2="1268.0" stroke="#94a3b8" stroke-width="1"/>
