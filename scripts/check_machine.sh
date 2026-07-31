@@ -104,6 +104,9 @@ print_row() {
 
 echo "Machine preflight"
 echo "tier: $tier"
+if [[ "$tier" == "published" ]]; then
+  echo "note: this tier is a capacity preflight only; make publish-run enforces evidence quality"
+fi
 echo
 print_row "Check" "Status" "Details"
 print_row "------------------------" "----------" "------------------------------"
@@ -158,7 +161,7 @@ if [[ "$check_bitmap" == "1" ]]; then
     print_row "bitmap estimate" "ok" "strict check: $bitmap_detail"
   fi
 else
-  print_row "bitmap estimate" "info" "estimate only: $bitmap_detail; make run skips unsafe local-bitmap rows"
+  print_row "bitmap estimate" "info" "estimate only: $bitmap_detail; evidence runs reject unsafe requested rows"
 fi
 
 for chart_csv in \

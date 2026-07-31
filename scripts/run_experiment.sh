@@ -6,11 +6,13 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 dataset="${DATASET:-}"
 dataset_gb="${DATASET_GB:-}"
 approach="${APPROACH:-step-07-local-hashset}"
-mode="${BENCH_MODE:-warm}"
+execution_kind="${EXECUTION_KIND:-evidence}"
+mode="${BENCH_MODE:-preloaded}"
 languages="${LANGUAGES:-rust go}"
 force_generate="${FORCE_GENERATE:-0}"
 skip_tests="${SKIP_TESTS:-0}"
 reps_override="${RUN_REPS:-${BENCH_REPS:-}}"
+warmups="${WARMUP_RUNS:-1}"
 
 dataset_distribution="${DATASET_DISTRIBUTION:-uniform}"
 dataset_seed="${DATASET_SEED:-42}"
@@ -80,6 +82,73 @@ run_quiet_in_dir() {
   fi
 }
 
+capture_quiet_in_dir() {
+  local label="$1"
+  local dir="$2"
+  shift 2
+
+  set +e
+  captured_output="$(cd "$dir" && "$@" 2>&1)"
+  local exit_code=$?
+  set -e
+
+  if (( exit_code == 0 )); then
+    print_row "$label" "ok" "${dir#$repo_root/}"
+  else
+    print_row "$label" "failed" "${dir#$repo_root/}"
+    echo
+    echo "$captured_output"
+    exit "$exit_code"
+  fi
+}
+
+metadata_value() {
+  local path="$1"
+  local key="$2"
+  awk -F= -v wanted="$key" '$1 == wanted { sub(/^[^=]*=/, ""); print; exit }' "$path"
+}
+
+verify_reusable_dataset_metadata() {
+  local metadata_file="${dataset_file}.metadata.txt"
+  local metadata_unique
+  local metadata_seed
+  local metadata_distribution
+  local metadata_status
+  local metadata_bytes
+  local metadata_sha
+  local actual_bytes
+  local actual_sha
+
+  [[ -f "$metadata_file" ]] || fail \
+    "existing generated dataset has no metadata: $metadata_file; use FORCE_GENERATE=1"
+
+  metadata_unique="$(metadata_value "$metadata_file" requested_unique)"
+  metadata_seed="$(metadata_value "$metadata_file" seed)"
+  metadata_distribution="$(metadata_value "$metadata_file" distribution)"
+  metadata_status="$(metadata_value "$metadata_file" status)"
+  metadata_bytes="$(metadata_value "$metadata_file" written_bytes)"
+  metadata_sha="$(metadata_value "$metadata_file" sha256)"
+
+  [[ "$metadata_status" == "ok" ]] || fail \
+    "existing dataset metadata is not complete: $metadata_file"
+  [[ "$metadata_unique" == "$dataset_unique" ]] || fail \
+    "existing dataset cardinality metadata is $metadata_unique, requested $dataset_unique; use FORCE_GENERATE=1"
+  [[ "$metadata_seed" == "$dataset_seed" ]] || fail \
+    "existing dataset seed metadata is $metadata_seed, requested $dataset_seed; use FORCE_GENERATE=1"
+  [[ "$metadata_distribution" == "$dataset_distribution" ]] || fail \
+    "existing dataset distribution metadata is $metadata_distribution, requested $dataset_distribution; use FORCE_GENERATE=1"
+  actual_bytes="$(stat -c%s "$dataset_file")"
+  [[ "$metadata_bytes" == "$actual_bytes" ]] || fail \
+    "existing dataset size does not match metadata; use FORCE_GENERATE=1"
+  if [[ -n "$metadata_sha" ]]; then
+    actual_sha="$(sha256sum "$dataset_file" | awk '{ print $1 }')"
+    [[ "$metadata_sha" == "$actual_sha" ]] || fail \
+      "existing dataset hash does not match metadata; use FORCE_GENERATE=1"
+  else
+    print_row "dataset provenance" "legacy" "metadata has no SHA-256; run cannot be published"
+  fi
+}
+
 number_le() {
   awk -v left="$1" -v right="$2" 'BEGIN { exit !(left <= right) }'
 }
@@ -144,6 +213,7 @@ slug_value() {
 max_worker_count() {
   local max=0
   local worker
+  # shellcheck disable=SC2086 # WORKERS is intentionally a whitespace list.
   for worker in $workers; do
     if ! [[ "$worker" =~ ^[1-9][0-9]*$ ]]; then
       fail "WORKERS must contain positive integers: $worker"
@@ -173,14 +243,14 @@ normalize_dataset() {
   fi
 
   if [[ -z "$dataset_file" && "$generate_dataset" == "1" ]]; then
-    if [[ "$dataset_gb" == "0.000001" && "$dataset_unique" == "5" && "$dataset_seed" == "42" ]]; then
+    if [[ "$dataset_gb" == "0.000001" && "$dataset_unique" == "5" && "$dataset_seed" == "42" && "$dataset_distribution" == "uniform" ]]; then
       dataset_file="$repo_root/data/ips_tiny.txt"
-    elif [[ "$dataset_gb" == "1" && "$dataset_unique" == "1100" && "$dataset_seed" == "42" ]]; then
+    elif [[ "$dataset_gb" == "1" && "$dataset_unique" == "1100" && "$dataset_seed" == "42" && "$dataset_distribution" == "uniform" ]]; then
       dataset_file="$repo_root/data/ips_1gb.txt"
-    elif [[ "$dataset_gb" == "10" && "$dataset_unique" == "1100" && "$dataset_seed" == "42" ]]; then
+    elif [[ "$dataset_gb" == "10" && "$dataset_unique" == "1100" && "$dataset_seed" == "42" && "$dataset_distribution" == "uniform" ]]; then
       dataset_file="$repo_root/data/ips_10gb.txt"
     else
-      dataset_file="$repo_root/data/ips_$(slug_value "$dataset_gb")gb_$(slug_value "$dataset_unique")u_s$(slug_value "$dataset_seed").txt"
+      dataset_file="$repo_root/data/ips_$(slug_value "$dataset_gb")gb_$(slug_value "$dataset_unique")u_s$(slug_value "$dataset_seed")_$(slug_value "$dataset_distribution").txt"
     fi
   fi
 }
@@ -243,6 +313,22 @@ normalize_approach() {
 normalize_approach
 normalize_dataset
 
+case "$execution_kind" in
+  evidence)
+    if (( step_mode == 1 )); then
+      fail "make run accepts maintained approaches 05-08 and full; use make tutorial STEP=$canonical_approach for an instructional demonstration"
+    fi
+    ;;
+  tutorial)
+    if (( step_mode == 0 )); then
+      fail "make tutorial accepts instructional steps 01-04 or all-lessons; use make run APPROACH=$canonical_approach for versioned evidence"
+    fi
+    ;;
+  *)
+    fail "EXECUTION_KIND must be evidence or tutorial: $execution_kind"
+    ;;
+esac
+
 if [[ -n "${WORKERS:-}" ]]; then
   workers="$WORKERS"
 elif (( step_mode == 1 )); then
@@ -255,20 +341,22 @@ fi
 
 if [[ -n "$reps_override" ]]; then
   repetitions="$reps_override"
+  repetition_details="explicit RUN_REPS override"
 elif (( step_mode == 1 )); then
   repetitions="1"
+  repetition_details="single tutorial demonstration"
 elif [[ "$dataset_gb" != "unknown" ]] && number_le "$dataset_gb" "0.001"; then
   repetitions="1"
+  repetition_details="smoke-sized exploratory default; publication still requires 5"
 elif [[ "$canonical_approach" == "full" && "$dataset_gb" != "unknown" ]] && number_le "$dataset_gb" "0.01"; then
   repetitions="1"
+  repetition_details="tiny full-matrix default; publication still requires 5"
 else
-  repetitions="3"
+  repetitions="5"
+  repetition_details="publication-quality default"
 fi
 
 required_disk_gib="${CHECK_DISK_GIB:-$(ceil_gib_with_margin "$dataset_gb")}"
-run_id="$(date -u +%Y_%m_%d_%H%M%S)_$(slug_value "$canonical_approach")_$(slug_value "$dataset_gb")gb"
-run_dir="$repo_root/results/runs/$run_id"
-mkdir -p "$run_dir"
 
 section "Run plan"
 print_row "Field" "Value" "Details"
@@ -277,14 +365,20 @@ print_row "dataset_gb" "$dataset_gb" "${dataset_file#$repo_root/}"
 print_row "unique" "$dataset_unique" "$dataset_unique_source"
 print_row "approach" "$canonical_approach" "${variants:-$step_name}"
 print_row "workers" "$workers" "chosen automatically unless WORKERS is set"
-print_row "repetitions" "$repetitions" "chosen automatically unless RUN_REPS is set"
-print_row "mode" "$mode" "benchmark cache mode"
+if (( step_mode == 0 )); then
+  print_row "repetitions" "$repetitions" "$repetition_details"
+  print_row "warmups" "$warmups" "excluded from performance summaries"
+  print_row "mode" "$mode" "benchmark cache mode"
+else
+  print_row "execution" "$repetitions" "$repetition_details"
+  print_row "classification" "tutorial" "correctness demonstration; no artifacts"
+fi
 if (( check_bitmap == 1 )); then
-  print_row "bitmap workers" "auto-limited" "unsafe local-bitmap rows are skipped per worker"
+  print_row "bitmap workers" "memory checked" "unsafe requested rows fail the evidence run"
 fi
 
 CHECK_DISK_GIB="$required_disk_gib" \
-CHECK_BITMAP="0" \
+CHECK_BITMAP="$check_bitmap" \
 CHECK_BITMAP_WORKERS="$(max_worker_count)" \
 "$repo_root/scripts/check_machine.sh" custom
 
@@ -300,6 +394,7 @@ fi
 
 if (( generate_dataset == 1 )); then
   if [[ -f "$dataset_file" && "$force_generate" != "1" ]]; then
+    verify_reusable_dataset_metadata
     print_row "dataset" "exists" "${dataset_file#$repo_root/}"
   else
     run_quiet_in_dir \
@@ -316,70 +411,83 @@ else
   print_row "dataset" "custom" "$dataset_file"
 fi
 
-run_quiet_in_dir "validate dataset" "$repo_root/tools/validator" go run . --file "$dataset_file"
-
 if (( step_mode == 1 )); then
-  result_csv="$run_dir/results.csv"
+  capture_quiet_in_dir "validate dataset" "$repo_root/tools/validator" go run . --file "$dataset_file"
+  expected_unique="$(printf '%s\n' "$captured_output" | awk -F= '$1 == "unique" { print $2; exit }')"
+  [[ "$expected_unique" =~ ^[0-9]+$ ]] || fail \
+    "validator did not return an integer unique count: $captured_output"
+  if (( generate_dataset == 1 )) && [[ "$expected_unique" != "$dataset_unique" ]]; then
+    fail "validator found $expected_unique unique addresses; generator metadata requested $dataset_unique"
+  fi
+  section "Tutorial output"
+  echo "classification: instructional demonstration; no benchmark evidence or throughput claim"
+  echo
   set +e
-  step_output="$(
-    RUN_BITMAP_STEPS=1 \
-    RUN_STEPS_FORMAT=csv \
-    "$repo_root/scripts/run_all_steps.sh" "$dataset_file" "$(max_worker_count)" ${step_name:+"$step_name"} 2>&1
-  )"
+  EXPECTED_UNIQUE="$expected_unique" \
+  RUN_BITMAP_STEPS=1 \
+  RUN_STEPS_FORMAT=table \
+  "$repo_root/scripts/run_all_steps.sh" "$dataset_file" "$(max_worker_count)" ${step_name:+"$step_name"}
   step_exit=$?
   set -e
   if (( step_exit != 0 )); then
     print_row "run step" "failed" "$approach"
-    echo
-    echo "$step_output"
     exit "$step_exit"
   fi
-  printf '%s\n' "$step_output" > "$result_csv"
-  print_row "run step" "ok" "${result_csv#$repo_root/}"
-else
-  run_quiet "build binaries" "$repo_root/scripts/build.sh"
-  bench_log="$run_dir/benchmark.log"
-  bench_paths="$run_dir/benchmark.paths"
-  set +e
-  LANGUAGES="$languages" \
-  VARIANTS="$variants" \
-  WORKERS="$workers" \
-  DATA_SIZE_GB="$dataset_gb" \
-  DATA_UNIQUE="$dataset_unique" \
-  DATA_SEED="$dataset_seed" \
-  DATA_DISTRIBUTION="$dataset_distribution" \
-  "$repo_root/scripts/bench_matrix.sh" "$dataset_file" "$repetitions" "$mode" > "$bench_paths" 2> >(tee "$bench_log" >&2)
-  bench_exit=$?
-  set -e
-  if (( bench_exit != 0 )); then
-    print_row "benchmark" "failed" "$approach"
-    echo
-    cat "$bench_paths"
-    cat "$bench_log"
-    exit "$bench_exit"
-  fi
-  result_csv="$(awk '/\.csv$/ { print; exit }' "$bench_paths")"
-  metadata_file="$(awk '/\.metadata\.txt$/ { print; exit }' "$bench_paths")"
-  [[ -n "$result_csv" && -f "$result_csv" ]] || {
-    print_row "benchmark" "failed" "CSV path not found"
-    cat "$bench_paths"
-    cat "$bench_log"
-    exit 1
-  }
-  print_row "benchmark" "ok" "${result_csv#$repo_root/}"
-  if [[ -n "${metadata_file:-}" ]]; then
-    print_row "metadata" "ok" "${metadata_file#$repo_root/}"
-  fi
+  echo
+  echo "No result directory was written. Use make run with a maintained approach for versioned evidence."
+  exit 0
 fi
 
-chart_path="$("$repo_root/scripts/plot_run.py" "$result_csv" --out-dir "$run_dir")"
-print_row "chart" "ok" "${chart_path#$repo_root/}"
+run_quiet "build binaries" "$repo_root/scripts/build.sh"
+expected_unique="$dataset_unique"
+print_row "validate dataset" "runner" "independent result retained in manifest"
+bench_log="$(mktemp)"
+bench_paths="$(mktemp)"
+trap 'rm -f "$bench_log" "$bench_paths"' EXIT
+set +e
+LANGUAGES="$languages" \
+VARIANTS="$variants" \
+WORKERS="$workers" \
+WARMUP_RUNS="$warmups" \
+EXPECTED_UNIQUE="$expected_unique" \
+DATA_SIZE_GB="$dataset_gb" \
+DATA_UNIQUE="$dataset_unique" \
+DATA_SEED="$dataset_seed" \
+DATA_DISTRIBUTION="$dataset_distribution" \
+RUN_LABEL="$canonical_approach" \
+"$repo_root/scripts/bench_matrix.sh" "$dataset_file" "$repetitions" "$mode" > "$bench_paths" 2> >(tee "$bench_log" >&2)
+bench_exit=$?
+set -e
+if (( bench_exit != 0 )); then
+  print_row "benchmark" "failed" "$approach"
+  echo
+  cat "$bench_paths"
+  cat "$bench_log"
+  exit "$bench_exit"
+fi
+run_dir="$(awk '!/[.](csv|json)$/ && index($0, "results/runs/") { print; exit }' "$bench_paths")"
+result_csv="$(awk '/measurements[.]csv$/ { print; exit }' "$bench_paths")"
+metadata_file="$(awk '/manifest[.]json$/ { print; exit }' "$bench_paths")"
+[[ -n "$result_csv" && -f "$result_csv" ]] || {
+  print_row "benchmark" "failed" "CSV path not found"
+  cat "$bench_paths"
+  cat "$bench_log"
+  exit 1
+}
+print_row "benchmark" "ok" "${result_csv#$repo_root/}"
+if [[ -n "${metadata_file:-}" ]]; then
+  print_row "manifest" "ok" "${metadata_file#$repo_root/}"
+fi
 
+chart_path="$run_dir/throughput.svg"
+print_row "chart" "ok" "${chart_path#$repo_root/}"
 section "Results"
-"$repo_root/scripts/summarize.py" --plain "$result_csv"
+cat "$run_dir/summary.md"
 
 section "Artifacts"
 print_row "Artifact" "Ready" "Path"
 print_row "----------------------" "------------------------------" "------------------------------"
 print_row "csv" "yes" "${result_csv#$repo_root/}"
 print_row "chart" "yes" "${chart_path#$repo_root/}"
+print_row "manifest" "yes" "${metadata_file#$repo_root/}"
+print_row "checksums" "yes" "${run_dir#$repo_root/}/checksums.sha256"

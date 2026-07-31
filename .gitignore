@@ -9,6 +9,7 @@ data/
 results/*.csv
 results/*.metadata.txt
 results/runs/
+results/tutorial-runs/
 
 # Local/editor files
 .codex
