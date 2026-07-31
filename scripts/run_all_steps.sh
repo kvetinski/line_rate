@@ -17,6 +17,7 @@ workers="${2:-1}"
 step_filter="${3:-}"
 run_bitmap_steps="${RUN_BITMAP_STEPS:-1}"
 run_steps_format="${RUN_STEPS_FORMAT:-raw}"
+expected_unique="${EXPECTED_UNIQUE:-}"
 display_file="$input_file"
 
 if [[ ! -f "$input_arg" ]]; then
@@ -40,6 +41,11 @@ case "$run_steps_format" in
     exit 2
     ;;
 esac
+
+if [[ -n "$expected_unique" && ! "$expected_unique" =~ ^[0-9]+$ ]]; then
+  echo "EXPECTED_UNIQUE must be a non-negative integer: $expected_unique" >&2
+  exit 2
+fi
 
 steps=(
   step01-naive
@@ -206,13 +212,43 @@ for language in rust go; do
       continue
     fi
 
+    observed_unique="$(field_value "$output" unique)"
+    if [[ ! "$observed_unique" =~ ^[0-9]+$ ]]; then
+      failed=$((failed + 1))
+      error="missing integer unique count"
+      if [[ "$run_steps_format" == "table" ]]; then
+        print_table_row "$language" "$step" "failed" "-" "-" "-"
+        printf '      %s\n' "$error" >&2
+      elif [[ "$run_steps_format" == "csv" ]]; then
+        print_csv_row "$language" "$step" "failed" "" "" "" "$error"
+      else
+        printf '%s\n' "$output"
+        printf 'error: %s\n' "$error" >&2
+      fi
+      continue
+    fi
+    if [[ -n "$expected_unique" && "$observed_unique" != "$expected_unique" ]]; then
+      failed=$((failed + 1))
+      error="correctness mismatch: expected $expected_unique, observed $observed_unique"
+      if [[ "$run_steps_format" == "table" ]]; then
+        print_table_row "$language" "$step" "failed" "$observed_unique" "-" "-"
+        printf '      %s\n' "$error" >&2
+      elif [[ "$run_steps_format" == "csv" ]]; then
+        print_csv_row "$language" "$step" "correctness_failed" "$observed_unique" "" "" "$error"
+      else
+        printf '%s\n' "$output"
+        printf 'error: %s\n' "$error" >&2
+      fi
+      continue
+    fi
+
     passed=$((passed + 1))
     if [[ "$run_steps_format" == "table" ]]; then
       print_table_row \
         "$language" \
         "$step" \
         "ok" \
-        "$(field_value "$output" unique)" \
+        "$observed_unique" \
         "$(field_value "$output" duration_ms)" \
         "$(field_value "$output" throughput_gb_s)"
     elif [[ "$run_steps_format" == "csv" ]]; then
@@ -220,7 +256,7 @@ for language in rust go; do
         "$language" \
         "$step" \
         "ok" \
-        "$(field_value "$output" unique)" \
+        "$observed_unique" \
         "$(field_value "$output" duration_ms)" \
         "$(field_value "$output" throughput_gb_s)" \
         ""

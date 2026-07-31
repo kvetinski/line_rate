@@ -1,5 +1,10 @@
+pub const MAX_IPV4_LINE_BYTES: usize = "255.255.255.255\r\n".len();
+
 #[inline(always)]
 pub fn parse_ipv4(line: &[u8]) -> Option<u32> {
+    if line.len() > MAX_IPV4_LINE_BYTES {
+        return None;
+    }
     let line = trim_line_end(line);
     if line.is_empty() {
         return None;
@@ -19,11 +24,14 @@ pub fn parse_ipv4(line: &[u8]) -> Option<u32> {
         while pos < line.len() {
             match line[pos] {
                 b'0'..=b'9' => {
+                    digits += 1;
+                    if digits > 3 {
+                        return None;
+                    }
                     value = value * 10 + u32::from(line[pos] - b'0');
                     if value > 255 {
                         return None;
                     }
-                    digits += 1;
                     pos += 1;
                 }
                 _ => break,
@@ -52,9 +60,9 @@ pub fn parse_ipv4(line: &[u8]) -> Option<u32> {
 fn trim_line_end(mut line: &[u8]) -> &[u8] {
     if line.last() == Some(&b'\n') {
         line = &line[..line.len() - 1];
-    }
-    if line.last() == Some(&b'\r') {
-        line = &line[..line.len() - 1];
+        if line.last() == Some(&b'\r') {
+            line = &line[..line.len() - 1];
+        }
     }
     line
 }
@@ -90,7 +98,7 @@ mod tests {
         let cases = read_golden_parser_cases();
 
         for case in cases {
-            let got = parse_ipv4(case.input.as_bytes());
+            let got = parse_ipv4(&case.input);
             assert_eq!(got.is_some(), case.ok, "case={}", case.name);
             if case.ok {
                 assert_eq!(got, Some(case.want), "case={}", case.name);
@@ -98,9 +106,36 @@ mod tests {
         }
     }
 
+    #[test]
+    fn deterministic_round_trip() {
+        let mut values = vec![0, 1, 0x0102_0304, u32::MAX];
+        let mut state = 0x6d2b_79f5u32;
+        for _ in 0..10_000 {
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+            values.push(state);
+        }
+
+        for want in values {
+            let input = format_ipv4(want);
+            assert_eq!(parse_ipv4(input.as_bytes()), Some(want), "input={input:?}");
+        }
+    }
+
+    fn format_ipv4(ip: u32) -> String {
+        format!(
+            "{}.{}.{}.{}",
+            (ip >> 24) as u8,
+            (ip >> 16) as u8,
+            (ip >> 8) as u8,
+            ip as u8
+        )
+    }
+
     struct GoldenParserCase {
         name: String,
-        input: String,
+        input: Vec<u8>,
         ok: bool,
         want: u32,
     }
@@ -126,23 +161,45 @@ mod tests {
         cases
     }
 
-    fn unescape_golden_input(value: &str, line_no: usize) -> String {
-        let mut result = String::new();
-        let mut chars = value.chars();
+    fn unescape_golden_input(value: &str, line_no: usize) -> Vec<u8> {
+        let mut result = Vec::with_capacity(value.len());
+        let bytes = value.as_bytes();
+        let mut index = 0usize;
 
-        while let Some(ch) = chars.next() {
-            if ch != '\\' {
-                result.push(ch);
+        while index < bytes.len() {
+            if bytes[index] != b'\\' {
+                result.push(bytes[index]);
+                index += 1;
                 continue;
             }
 
-            match chars.next() {
-                Some('r') => result.push('\r'),
-                Some('n') => result.push('\n'),
-                Some('\\') => result.push('\\'),
-                Some(other) => panic!("line {line_no} has unsupported escape \\{other}"),
-                None => panic!("line {line_no} has trailing escape"),
+            index += 1;
+            assert!(index < bytes.len(), "line {line_no} has trailing escape");
+            match bytes[index] {
+                b'r' => result.push(b'\r'),
+                b'n' => result.push(b'\n'),
+                b't' => result.push(b'\t'),
+                b'0' => result.push(0),
+                b'\\' => result.push(b'\\'),
+                b'x' => {
+                    assert!(
+                        index + 2 < bytes.len(),
+                        "line {line_no} has short hex escape"
+                    );
+                    let digits = std::str::from_utf8(&bytes[index + 1..index + 3])
+                        .expect("hex escape is ASCII");
+                    result.push(
+                        u8::from_str_radix(digits, 16)
+                            .unwrap_or_else(|_| panic!("line {line_no} has invalid hex escape")),
+                    );
+                    index += 2;
+                }
+                other => panic!(
+                    "line {line_no} has unsupported escape \\{}",
+                    char::from(other)
+                ),
             }
+            index += 1;
         }
 
         result

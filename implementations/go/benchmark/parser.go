@@ -1,11 +1,16 @@
 package main
 
+const maxIPv4LineBytes = len("255.255.255.255\r\n")
+
 func parseIPv4(line []byte) (uint32, bool) {
+	if len(line) > maxIPv4LineBytes {
+		return 0, false
+	}
 	if len(line) > 0 && line[len(line)-1] == '\n' {
 		line = line[:len(line)-1]
-	}
-	if len(line) > 0 && line[len(line)-1] == '\r' {
-		line = line[:len(line)-1]
+		if len(line) > 0 && line[len(line)-1] == '\r' {
+			line = line[:len(line)-1]
+		}
 	}
 	if len(line) == 0 {
 		return 0, false
@@ -22,11 +27,14 @@ func parseIPv4(line []byte) (uint32, bool) {
 		value := 0
 		digits := 0
 		for pos < len(line) && line[pos] >= '0' && line[pos] <= '9' {
+			digits++
+			if digits > 3 {
+				return 0, false
+			}
 			value = value*10 + int(line[pos]-'0')
 			if value > 255 {
 				return 0, false
 			}
-			digits++
 			pos++
 		}
 		if digits == 0 {

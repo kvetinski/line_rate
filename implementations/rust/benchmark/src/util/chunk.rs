@@ -6,11 +6,15 @@ pub fn split_chunks(data: &[u8], workers: usize) -> Vec<(usize, usize)> {
         return vec![(0, data.len())];
     }
 
-    let mut ranges = Vec::with_capacity(workers);
+    let mut ranges = Vec::with_capacity(workers.min(data.len()).min(1024));
     let mut start = 0usize;
+    // Distribute remainder bytes across the first nominal chunks. This avoids
+    // the overflow-prone `data.len() * worker` expression.
+    let base_size = data.len() / workers;
+    let remainder = data.len() % workers;
 
     for worker in 1..workers {
-        let target = data.len() * worker / workers;
+        let target = base_size * worker + worker.min(remainder);
         let end = align_chunk_boundary(data, target);
         if end <= start {
             continue;
@@ -81,9 +85,53 @@ mod tests {
     }
 
     #[test]
+    fn handles_maximum_worker_count() {
+        let data = b"10.0.0.1\n10.0.0.2\n";
+        let ranges = split_chunks(data, usize::MAX);
+
+        assert_contiguous_ranges(data, &ranges);
+        assert_line_aligned_ranges(data, &ranges);
+        assert!(ranges.len() <= 2);
+    }
+
+    #[test]
     fn handles_empty_input_and_zero_workers() {
         assert!(split_chunks(b"", 4).is_empty());
         assert!(split_chunks(b"1.1.1.1\n", 0).is_empty());
+    }
+
+    #[test]
+    fn deterministic_varied_records() {
+        let mut data = Vec::new();
+        let mut state = 0xa341_316cu32;
+        for record in 0..257 {
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+            let line_length = (state % 31 + 1) as usize;
+            data.resize(data.len() + line_length, b'a' + (record % 26) as u8);
+            if record % 5 == 0 {
+                data.push(b'\r');
+            }
+            data.push(b'\n');
+        }
+
+        let mut without_final_newline = data.clone();
+        without_final_newline.pop();
+        for input in [&data, &without_final_newline] {
+            for workers in [1, 2, 3, 7, 64, 512] {
+                let ranges = split_chunks(input, workers);
+                assert_contiguous_ranges(input, &ranges);
+                assert_line_aligned_ranges(input, &ranges);
+
+                let joined = ranges
+                    .iter()
+                    .flat_map(|&(start, end)| &input[start..end])
+                    .copied()
+                    .collect::<Vec<_>>();
+                assert_eq!(joined.as_slice(), input.as_slice(), "workers={workers}");
+            }
+        }
     }
 
     fn assert_contiguous_ranges(data: &[u8], ranges: &[(usize, usize)]) {

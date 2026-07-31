@@ -6,6 +6,10 @@ use std::path::Path;
 use std::ptr::NonNull;
 use std::slice;
 
+#[cfg(not(target_os = "linux"))]
+compile_error!("the LineRate mmap tutorial requires Linux");
+
+/// Educational read-only Linux mapping. The backing file must remain unchanged.
 pub struct MmapFile {
     ptr: NonNull<u8>,
     len: usize,
@@ -13,10 +17,18 @@ pub struct MmapFile {
 }
 
 impl MmapFile {
-    pub fn open(path: impl AsRef<Path>) -> io::Result<Self> {
+    /// # Safety
+    /// No process may modify or truncate the file until this mapping is dropped.
+    pub unsafe fn open(path: impl AsRef<Path>) -> io::Result<Self> {
         let file = File::open(path)?;
-        let len = usize::try_from(file.metadata()?.len())
-            .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "file is too large to map"))?;
+        let metadata = file.metadata()?;
+        if !metadata.is_file() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "mmap input must be a regular file",
+            ));
+        }
+        let len = checked_mapping_len(metadata.len())?;
 
         if len == 0 {
             return Ok(Self {
@@ -26,6 +38,9 @@ impl MmapFile {
             });
         }
 
+        // SAFETY: the file is open and regular, length is nonzero and within
+        // Rust's slice bound, offset zero is aligned, and the caller guarantees
+        // the backing file remains unchanged. MAP_FAILED is checked below.
         let ptr = unsafe {
             mmap(
                 std::ptr::null_mut(),
@@ -40,8 +55,11 @@ impl MmapFile {
             return Err(io::Error::last_os_error());
         }
 
-        let ptr = NonNull::new(ptr.cast::<u8>())
-            .ok_or_else(|| io::Error::other("mmap returned a null pointer"))?;
+        let Some(ptr) = NonNull::new(ptr.cast::<u8>()) else {
+            // SAFETY: mmap reported success for this exact nonempty range.
+            let _ = unsafe { munmap(ptr, len) };
+            return Err(io::Error::other("mmap returned a null pointer"));
+        };
 
         Ok(Self {
             ptr,
@@ -55,6 +73,9 @@ impl MmapFile {
             return &[];
         }
 
+        // SAFETY: ptr/len describe the live read-only mapping; len is within
+        // isize::MAX, the borrow is tied to self, and open's caller guarantees
+        // that the backing file remains unchanged.
         unsafe { slice::from_raw_parts(self.ptr.as_ptr(), self.len) }
     }
 
@@ -71,9 +92,22 @@ impl MmapFile {
 impl Drop for MmapFile {
     fn drop(&mut self) {
         if self.len > 0 {
+            // SAFETY: ptr/len are the exact still-live range returned by mmap,
+            // and &mut self prevents an outstanding safe borrow during Drop.
             let _ = unsafe { munmap(self.ptr.as_ptr().cast::<c_void>(), self.len) };
         }
     }
+}
+
+fn checked_mapping_len(file_len: u64) -> io::Result<usize> {
+    if file_len > isize::MAX as u64 {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "file is too large to represent as a Rust slice",
+        ));
+    }
+    usize::try_from(file_len)
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "file is too large to map"))
 }
 
 unsafe extern "C" {
@@ -103,7 +137,8 @@ mod tests {
         let path = temp_path("bytes");
         fs::write(&path, b"192.168.1.1\n10.0.0.5\n").unwrap();
 
-        let mapped = MmapFile::open(&path).unwrap();
+        // SAFETY: the test owns and does not mutate the temporary file.
+        let mapped = unsafe { MmapFile::open(&path) }.unwrap();
         assert_eq!(mapped.as_bytes(), b"192.168.1.1\n10.0.0.5\n");
         assert_eq!(mapped.len(), b"192.168.1.1\n10.0.0.5\n".len());
         assert!(!mapped.is_empty());
@@ -117,7 +152,8 @@ mod tests {
         let path = temp_path("empty");
         fs::write(&path, b"").unwrap();
 
-        let mapped = MmapFile::open(&path).unwrap();
+        // SAFETY: the test owns and does not mutate the temporary file.
+        let mapped = unsafe { MmapFile::open(&path) }.unwrap();
         assert_eq!(mapped.as_bytes(), b"");
         assert_eq!(mapped.len(), 0);
         assert!(mapped.is_empty());

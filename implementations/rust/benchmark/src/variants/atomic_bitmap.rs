@@ -109,7 +109,7 @@ mod tests {
 
     #[test]
     fn counts_unique_ipv4_values() {
-        let data = b"0.0.0.1\n0.0.0.2\n0.0.0.1\n0.0.0.63\n0.0.0.64\n";
+        let data = b"0.0.0.1\r\n0.0.0.2\n0.0.0.1\n0.0.0.63\n0.0.0.64\n";
 
         assert_eq!(unique(run_with_word_count(data, 1, 2)), Ok(4));
         assert_eq!(unique(run_with_word_count(data, 2, 2)), Ok(4));
@@ -134,10 +134,10 @@ mod tests {
 
     #[test]
     fn reports_invalid_ipv4_offset() {
-        let data = b"0.0.0.1\n999.0.0.1\n";
+        let data = b"0.0.0.1\n999.0.0.1\n0.0.0.2\n888.0.0.1\n";
 
         assert_eq!(
-            run_with_word_count(data, 2, 1),
+            run_with_word_count(data, 4, 1),
             Err(BitmapError::InvalidIpv4 {
                 byte_offset: "0.0.0.1\n".len()
             })

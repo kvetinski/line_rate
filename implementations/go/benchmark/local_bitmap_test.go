@@ -6,7 +6,7 @@ import (
 )
 
 func TestRunLocalBitmapCountsUniqueValues(t *testing.T) {
-	data := []byte("0.0.0.1\n0.0.0.2\n0.0.0.1\n0.0.0.63\n0.0.0.64\n")
+	data := []byte("0.0.0.1\r\n0.0.0.2\n0.0.0.1\n0.0.0.63\n0.0.0.64\n")
 
 	for _, workers := range []int{1, 2, 16} {
 		got, err := runLocalBitmapWithWordCount(data, workers, 2)
@@ -36,9 +36,9 @@ func TestRunLocalBitmapRejectsInvalidWorkerCount(t *testing.T) {
 }
 
 func TestRunLocalBitmapReportsInvalidIPv4Offset(t *testing.T) {
-	data := []byte("0.0.0.1\n999.0.0.1\n")
+	data := []byte("0.0.0.1\n999.0.0.1\n0.0.0.2\n888.0.0.1\n")
 
-	_, err := runLocalBitmapWithWordCount(data, 2, 1)
+	_, err := runLocalBitmapWithWordCount(data, 4, 1)
 	if err == nil {
 		t.Fatal("runLocalBitmapWithWordCount succeeded, want error")
 	}

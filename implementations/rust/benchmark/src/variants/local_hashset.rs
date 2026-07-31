@@ -106,7 +106,7 @@ mod tests {
 
     #[test]
     fn counts_unique_ipv4_values() {
-        let data = b"192.168.1.1\n10.0.0.5\n192.168.1.1\n8.8.8.8\n";
+        let data = b"192.168.1.1\r\n10.0.0.5\n192.168.1.1\n8.8.8.8\n";
 
         assert_eq!(unique(run(data, 1)), Ok(3));
         assert_eq!(unique(run(data, 2)), Ok(3));
@@ -121,6 +121,13 @@ mod tests {
     }
 
     #[test]
+    fn handles_ipv4_bounds_and_more_workers_than_records() {
+        let data = b"0.0.0.0\n255.255.255.255\n0.0.0.0";
+
+        assert_eq!(unique(run(data, 64)), Ok(2));
+    }
+
+    #[test]
     fn reports_invalid_worker_count() {
         assert_eq!(
             run(b"192.168.1.1\n", 0),
@@ -130,10 +137,10 @@ mod tests {
 
     #[test]
     fn reports_invalid_ipv4_offset() {
-        let data = b"192.168.1.1\n999.0.0.1\n";
+        let data = b"192.168.1.1\n999.0.0.1\n10.0.0.5\n888.0.0.1\n";
 
         assert_eq!(
-            run(data, 2),
+            run(data, 4),
             Err(LocalHashSetError::InvalidIpv4 {
                 byte_offset: "192.168.1.1\n".len()
             })

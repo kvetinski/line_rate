@@ -24,7 +24,8 @@ func runLocalHashSet(data []byte, workers int) (variantResult, error) {
 
 	ranges := splitChunks(data, workers)
 	localSets := make([]map[uint32]struct{}, len(ranges))
-	errs := make(chan error, len(ranges))
+	// Preserve range order so malformed input reports the earliest bad record.
+	chunkErrors := make([]error, len(ranges))
 
 	collectStarted := time.Now()
 	var wg sync.WaitGroup
@@ -36,7 +37,7 @@ func runLocalHashSet(data []byte, workers int) (variantResult, error) {
 
 			set, err := collectChunk(data, r[0], r[1])
 			if err != nil {
-				errs <- err
+				chunkErrors[i] = err
 				return
 			}
 			localSets[i] = set
@@ -44,10 +45,11 @@ func runLocalHashSet(data []byte, workers int) (variantResult, error) {
 	}
 
 	wg.Wait()
-	close(errs)
 
-	if err := <-errs; err != nil {
-		return variantResult{}, err
+	for _, err := range chunkErrors {
+		if err != nil {
+			return variantResult{}, err
+		}
 	}
 	parseCollectDuration := time.Since(collectStarted)
 

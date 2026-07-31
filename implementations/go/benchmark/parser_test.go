@@ -52,6 +52,74 @@ func TestParseIPv4GoldenCases(t *testing.T) {
 	}
 }
 
+func TestParseIPv4DeterministicRoundTrip(t *testing.T) {
+	values := []uint32{0, 1, 0x01020304, 0xffffffff}
+	state := uint32(0x6d2b79f5)
+	for range 10_000 {
+		state ^= state << 13
+		state ^= state >> 17
+		state ^= state << 5
+		values = append(values, state)
+	}
+
+	for _, want := range values {
+		input := appendIPv4ForTest(nil, want)
+		got, ok := parseIPv4(input)
+		if !ok {
+			t.Fatalf("parseIPv4(%q) rejected formatted IPv4 %#08x", input, want)
+		}
+		if got != want {
+			t.Fatalf("parseIPv4(%q) = %#08x, want %#08x", input, got, want)
+		}
+	}
+}
+
+func FuzzParseIPv4(f *testing.F) {
+	for _, seed := range [][]byte{
+		[]byte("0.0.0.0"),
+		[]byte("255.255.255.255\r\n"),
+		[]byte("001.002.003.004\n"),
+		[]byte("1.2.3"),
+		[]byte("0000.2.3.4"),
+		[]byte{0xff, '.', '2', '.', '3', '.', '4'},
+	} {
+		f.Add(seed)
+	}
+
+	f.Fuzz(func(t *testing.T, input []byte) {
+		got, ok := parseIPv4(input)
+		if !ok {
+			return
+		}
+		if len(input) > len("255.255.255.255\r\n") {
+			t.Fatalf("parseIPv4 accepted overlong input %q", input)
+		}
+
+		canonical := appendIPv4ForTest(nil, got)
+		roundTripped, roundTripOK := parseIPv4(canonical)
+		if !roundTripOK || roundTripped != got {
+			t.Fatalf(
+				"accepted input %q as %#08x, canonical round trip = %#08x, %v",
+				input,
+				got,
+				roundTripped,
+				roundTripOK,
+			)
+		}
+	})
+}
+
+func appendIPv4ForTest(dst []byte, ip uint32) []byte {
+	dst = strconv.AppendUint(dst, uint64(byte(ip>>24)), 10)
+	dst = append(dst, '.')
+	dst = strconv.AppendUint(dst, uint64(byte(ip>>16)), 10)
+	dst = append(dst, '.')
+	dst = strconv.AppendUint(dst, uint64(byte(ip>>8)), 10)
+	dst = append(dst, '.')
+	dst = strconv.AppendUint(dst, uint64(byte(ip)), 10)
+	return dst
+}
+
 type goldenParserCase struct {
 	name  string
 	input string
@@ -120,8 +188,22 @@ func unescapeGoldenInput(t *testing.T, lineNo int, value string) string {
 			builder.WriteByte('\r')
 		case 'n':
 			builder.WriteByte('\n')
+		case 't':
+			builder.WriteByte('\t')
+		case '0':
+			builder.WriteByte(0)
 		case '\\':
 			builder.WriteByte('\\')
+		case 'x':
+			if i+2 >= len(value) {
+				t.Fatalf("golden parser cases line %d has short hex escape", lineNo)
+			}
+			decoded, err := hex.DecodeString(value[i+1 : i+3])
+			if err != nil {
+				t.Fatalf("golden parser cases line %d has invalid hex escape: %v", lineNo, err)
+			}
+			builder.WriteByte(decoded[0])
+			i += 2
 		default:
 			t.Fatalf("golden parser cases line %d has unsupported escape \\%c", lineNo, value[i])
 		}

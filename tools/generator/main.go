@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"crypto/sha256"
 	"errors"
 	"flag"
 	"fmt"
@@ -35,6 +36,7 @@ type generatorStats struct {
 	ActualUnique int
 	Seed         int64
 	Distribution string
+	SHA256       string
 }
 
 func main() {
@@ -83,13 +85,25 @@ func generate(cfg generatorConfig) (generatorStats, error) {
 		return generatorStats{}, err
 	}
 
-	file, err := os.Create(cfg.Output)
+	outputDir := filepath.Dir(cfg.Output)
+	if outputDir == "" {
+		outputDir = "."
+	}
+	file, err := os.CreateTemp(outputDir, "."+filepath.Base(cfg.Output)+".incomplete-*")
 	if err != nil {
 		return generatorStats{}, err
 	}
-	defer file.Close()
+	tempOutput := file.Name()
+	outputPublished := false
+	defer func() {
+		_ = file.Close()
+		if !outputPublished {
+			_ = os.Remove(tempOutput)
+		}
+	}()
 
 	writer := bufio.NewWriterSize(file, 4*1024*1024)
+	digest := sha256.New()
 	stats := generatorStats{
 		Output:       cfg.Output,
 		MetadataPath: metadataPath(cfg.Output),
@@ -111,6 +125,7 @@ func generate(cfg generatorConfig) (generatorStats, error) {
 		if n != len(line) {
 			return io.ErrShortWrite
 		}
+		_, _ = digest.Write(line)
 		return nil
 	}
 
@@ -133,9 +148,33 @@ func generate(cfg generatorConfig) (generatorStats, error) {
 	if err := file.Sync(); err != nil {
 		return generatorStats{}, err
 	}
-	if err := writeMetadata(cfg, stats); err != nil {
+	if err := file.Close(); err != nil {
 		return generatorStats{}, err
 	}
+	if err := os.Chmod(tempOutput, 0o644); err != nil {
+		return generatorStats{}, err
+	}
+	stats.SHA256 = fmt.Sprintf("%x", digest.Sum(nil))
+
+	tempMetadata, err := writeMetadataTemp(cfg, stats)
+	if err != nil {
+		return generatorStats{}, err
+	}
+	metadataPublished := false
+	defer func() {
+		if !metadataPublished {
+			_ = os.Remove(tempMetadata)
+		}
+	}()
+
+	if err := os.Rename(tempOutput, cfg.Output); err != nil {
+		return generatorStats{}, err
+	}
+	outputPublished = true
+	if err := os.Rename(tempMetadata, stats.MetadataPath); err != nil {
+		return generatorStats{}, err
+	}
+	metadataPublished = true
 
 	return stats, nil
 }
@@ -233,20 +272,50 @@ func metadataPath(output string) string {
 	return output + ".metadata.txt"
 }
 
-func writeMetadata(cfg generatorConfig, stats generatorStats) error {
+func writeMetadataTemp(cfg generatorConfig, stats generatorStats) (string, error) {
 	contents := fmt.Sprintf(
-		"created_at_utc=%s\noutput=%s\ntarget_bytes=%d\nwritten_bytes=%d\nrequested_unique=%d\nactual_unique=%d\nseed=%d\ndistribution=%s\nsize_gb=%g\nstatus=ok\n",
+		"schema_version=linerate.dataset/v1\ncreated_at_utc=%s\noutput=%s\ntarget_bytes=%d\nwritten_bytes=%d\nsha256=%s\nrequested_unique=%d\nactual_unique=%d\nseed=%d\ndistribution=%s\nsize_gb=%g\nstatus=ok\n",
 		time.Now().UTC().Format(time.RFC3339),
 		stats.Output,
 		stats.TargetBytes,
 		stats.WrittenBytes,
+		stats.SHA256,
 		stats.Unique,
 		stats.ActualUnique,
 		stats.Seed,
 		stats.Distribution,
 		cfg.SizeGB,
 	)
-	return os.WriteFile(stats.MetadataPath, []byte(contents), 0o644)
+	dir := filepath.Dir(stats.MetadataPath)
+	if dir == "" {
+		dir = "."
+	}
+	file, err := os.CreateTemp(dir, "."+filepath.Base(stats.MetadataPath)+".incomplete-*")
+	if err != nil {
+		return "", err
+	}
+	path := file.Name()
+	cleanup := true
+	defer func() {
+		_ = file.Close()
+		if cleanup {
+			_ = os.Remove(path)
+		}
+	}()
+	if _, err := file.WriteString(contents); err != nil {
+		return "", err
+	}
+	if err := file.Sync(); err != nil {
+		return "", err
+	}
+	if err := file.Close(); err != nil {
+		return "", err
+	}
+	if err := os.Chmod(path, 0o644); err != nil {
+		return "", err
+	}
+	cleanup = false
+	return path, nil
 }
 
 type indexChooser struct {

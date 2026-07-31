@@ -1,5 +1,10 @@
+pub const MAX_IPV4_LINE_BYTES: usize = "255.255.255.255\r\n".len();
+
 #[inline(always)]
 pub fn parse_ipv4(line: &[u8]) -> Option<u32> {
+    if line.len() > MAX_IPV4_LINE_BYTES {
+        return None;
+    }
     let line = trim_line_end(line);
     if line.is_empty() {
         return None;
@@ -24,6 +29,9 @@ pub fn parse_ipv4(line: &[u8]) -> Option<u32> {
                         return None;
                     }
                     digits += 1;
+                    if digits > 3 {
+                        return None;
+                    }
                     pos += 1;
                 }
                 _ => break,
@@ -52,9 +60,9 @@ pub fn parse_ipv4(line: &[u8]) -> Option<u32> {
 fn trim_line_end(mut line: &[u8]) -> &[u8] {
     if line.last() == Some(&b'\n') {
         line = &line[..line.len() - 1];
-    }
-    if line.last() == Some(&b'\r') {
-        line = &line[..line.len() - 1];
+        if line.last() == Some(&b'\r') {
+            line = &line[..line.len() - 1];
+        }
     }
     line
 }

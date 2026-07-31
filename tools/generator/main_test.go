@@ -2,8 +2,11 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -13,6 +16,42 @@ func TestAppendIPv4Line(t *testing.T) {
 	want := "192.168.1.1\n"
 	if got != want {
 		t.Fatalf("appendIPv4Line() = %q, want %q", got, want)
+	}
+}
+
+func TestAppendIPv4LineCoversSharedGoldenValues(t *testing.T) {
+	data, err := os.ReadFile("../../tests/parser_golden.tsv")
+	if err != nil {
+		t.Fatalf("read shared golden cases: %v", err)
+	}
+	lines := strings.Split(strings.TrimSpace(string(data)), "\n")
+	for lineNo, line := range lines[1:] {
+		fields := strings.Split(line, "\t")
+		if len(fields) != 4 {
+			t.Fatalf("golden line %d has %d fields", lineNo+2, len(fields))
+		}
+		ok, err := strconv.ParseBool(fields[2])
+		if err != nil {
+			t.Fatalf("golden line %d ok: %v", lineNo+2, err)
+		}
+		if !ok {
+			continue
+		}
+		value, err := strconv.ParseUint(fields[3], 16, 32)
+		if err != nil {
+			t.Fatalf("golden line %d value: %v", lineNo+2, err)
+		}
+		ip := uint32(value)
+		want := fmt.Sprintf(
+			"%d.%d.%d.%d\n",
+			byte(ip>>24),
+			byte(ip>>16),
+			byte(ip>>8),
+			byte(ip),
+		)
+		if got := string(appendIPv4Line(nil, ip)); got != want {
+			t.Fatalf("golden %s generated %q, want %q", fields[0], got, want)
+		}
 	}
 }
 
@@ -150,8 +189,15 @@ func TestGenerateWritesMetadataSidecar(t *testing.T) {
 		t.Fatalf("read metadata: %v", err)
 	}
 	text := string(metadata)
+	data, err := os.ReadFile(cfg.Output)
+	if err != nil {
+		t.Fatalf("read generated dataset: %v", err)
+	}
+	digest := sha256.Sum256(data)
 	for _, want := range []string{
+		"schema_version=linerate.dataset/v1",
 		"output=" + cfg.Output,
+		fmt.Sprintf("sha256=%x", digest),
 		"requested_unique=8",
 		"actual_unique=8",
 		"seed=7",
@@ -161,6 +207,14 @@ func TestGenerateWritesMetadataSidecar(t *testing.T) {
 		if !strings.Contains(text, want) {
 			t.Fatalf("metadata missing %q:\n%s", want, text)
 		}
+	}
+
+	incomplete, err := filepath.Glob(filepath.Join(dir, ".*.incomplete-*"))
+	if err != nil {
+		t.Fatalf("glob incomplete files: %v", err)
+	}
+	if len(incomplete) != 0 {
+		t.Fatalf("successful generation left incomplete files: %v", incomplete)
 	}
 }
 

@@ -34,7 +34,8 @@ func runLocalBitmapWithWordCount(data []byte, workers, wordCount int) (variantRe
 
 	ranges := splitChunks(data, workers)
 	localBitmaps := make([][]uint64, len(ranges))
-	errs := make(chan error, len(ranges))
+	// Preserve range order so malformed input reports the earliest bad record.
+	chunkErrors := make([]error, len(ranges))
 
 	collectStarted := time.Now()
 	var wg sync.WaitGroup
@@ -46,7 +47,7 @@ func runLocalBitmapWithWordCount(data []byte, workers, wordCount int) (variantRe
 
 			bitmap := make([]uint64, wordCount)
 			if err := collectLocalBitmapChunk(data, r[0], r[1], bitmap); err != nil {
-				errs <- err
+				chunkErrors[i] = err
 				return
 			}
 			localBitmaps[i] = bitmap
@@ -54,10 +55,11 @@ func runLocalBitmapWithWordCount(data []byte, workers, wordCount int) (variantRe
 	}
 
 	wg.Wait()
-	close(errs)
 
-	if err := <-errs; err != nil {
-		return variantResult{}, err
+	for _, err := range chunkErrors {
+		if err != nil {
+			return variantResult{}, err
+		}
 	}
 	parseCollectDuration := time.Since(collectStarted)
 

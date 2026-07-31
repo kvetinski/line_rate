@@ -24,27 +24,30 @@ func runAtomicBitmapWithWordCount(data []byte, workers, wordCount int) (variantR
 
 	bitmap := make([]uint64, wordCount)
 	ranges := splitChunks(data, workers)
-	errs := make(chan error, len(ranges))
+	// Preserve range order so malformed input reports the earliest bad record
+	// rather than whichever worker happens to finish first.
+	chunkErrors := make([]error, len(ranges))
 
 	collectStarted := time.Now()
 	var wg sync.WaitGroup
-	for _, r := range ranges {
-		r := r
+	for i, r := range ranges {
+		i, r := i, r
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
 
 			if err := collectAtomicBitmapChunk(data, r[0], r[1], bitmap); err != nil {
-				errs <- err
+				chunkErrors[i] = err
 			}
 		}()
 	}
 
 	wg.Wait()
-	close(errs)
 
-	if err := <-errs; err != nil {
-		return variantResult{}, err
+	for _, err := range chunkErrors {
+		if err != nil {
+			return variantResult{}, err
+		}
 	}
 	parseCollectDuration := time.Since(collectStarted)
 

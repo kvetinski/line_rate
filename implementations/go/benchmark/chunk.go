@@ -8,11 +8,26 @@ func splitChunks(data []byte, workers int) [][2]int {
 		return [][2]int{{0, len(data)}}
 	}
 
-	ranges := make([][2]int, 0, workers)
+	rangeCapacity := workers
+	if rangeCapacity > len(data) {
+		rangeCapacity = len(data)
+	}
+	if rangeCapacity > 1024 {
+		rangeCapacity = 1024
+	}
+	ranges := make([][2]int, 0, rangeCapacity)
 	start := 0
+	// Distribute remainder bytes across the first nominal chunks. This computes
+	// balanced targets without the overflow-prone len(data)*worker expression.
+	baseSize := len(data) / workers
+	remainder := len(data) % workers
 
 	for worker := 1; worker < workers; worker++ {
-		target := len(data) * worker / workers
+		extra := worker
+		if extra > remainder {
+			extra = remainder
+		}
+		target := baseSize*worker + extra
 		end := alignChunkBoundary(data, target)
 		if end <= start {
 			continue

@@ -67,7 +67,8 @@ fn parse_args() -> Result<Config, Box<dyn Error>> {
 }
 
 fn run(config: Config) -> Result<ResultRow, Box<dyn Error>> {
-    let mapped = MmapFile::open(config.file)?;
+    // SAFETY: this tutorial treats its input as immutable for the mapping lifetime.
+    let mapped = unsafe { MmapFile::open(config.file) }?;
     let started = Instant::now();
     let unique = atomic_bitmap::run(mapped.as_bytes(), config.workers)?;
 

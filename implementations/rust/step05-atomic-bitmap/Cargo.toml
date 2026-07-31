@@ -2,3 +2,4 @@
 name = "linerate-step05-atomic-bitmap"
 version = "0.1.0"
 edition = "2021"
+rust-version = "1.85"

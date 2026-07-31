@@ -47,7 +47,8 @@ fn parse_file_arg() -> Result<String, Box<dyn Error>> {
 }
 
 fn run(path: String) -> Result<ResultRow, Box<dyn Error>> {
-    let mapped = MmapFile::open(path)?;
+    // SAFETY: this tutorial treats its input as immutable for the mapping lifetime.
+    let mapped = unsafe { MmapFile::open(path) }?;
     let data = mapped.as_bytes();
     let mut unique = HashSet::new();
     let mut line_start = 0usize;
