@@ -4,10 +4,18 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  fresh-clone:
-    name: Fresh Clone
-    runs-on: ubuntu-latest
+  correctness:
+    name: Correctness and quality
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
 
     steps:
       - name: Checkout
@@ -17,18 +25,48 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version: "1.23.x"
+          cache: false
 
       - name: Set up Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@1.85.0
+        with:
+          components: clippy,rustfmt
 
-      - name: Build release binaries
-        run: make build
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.8"
 
-      - name: Run tests and tutorial smoke checks
+      - name: Formatting and linting
+        env:
+          REQUIRE_SHELLCHECK: "1"
+        run: make format lint
+
+      - name: Unit and tutorial tests
         run: make test
 
-      - name: Regenerate charts
-        run: make charts
+      - name: Go race detector
+        run: make race
 
-      - name: Check generated files are current
-        run: git diff --exit-code
+      - name: Evidence and documentation tests
+        run: make python-check check-evidence docs-check
+
+      - name: Cross-language correctness smoke
+        run: make test-cross-language
+
+  generated-artifacts:
+    name: Deterministic tracked artifacts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.8"
+
+      - name: Regenerate summaries and charts
+        run: make reproduce-results
