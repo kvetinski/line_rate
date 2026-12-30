@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Versioned benchmark-evidence support for LineRate.
 
-The module deliberately uses only the Python 3.7 standard library.  New runs
-use ``linerate.benchmark_evidence/v1`` and nanosecond durations.  The legacy
+The module deliberately uses only the Python 3.8 standard library.  New runs
+use ``linerate.benchmark_evidence/v2`` and nanosecond durations.  The legacy
 CSV reader exists only so the repository's historical exploratory data can
 still be rendered; legacy data is never eligible for publication.
 """
@@ -29,7 +29,9 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 from xml.sax.saxutils import escape as xml_escape
 
 
-SCHEMA_ID = "linerate.benchmark_evidence/v1"
+V1_SCHEMA_ID = "linerate.benchmark_evidence/v1"
+SCHEMA_ID = "linerate.benchmark_evidence/v2"
+SUPPORTED_SCHEMAS = (V1_SCHEMA_ID, SCHEMA_ID)
 LEGACY_SCHEMA_ID = "linerate.benchmark_csv/v0"
 
 MANIFEST_NAME = "manifest.json"
@@ -71,6 +73,9 @@ V1_COLUMNS = (
     "major_page_faults",
     "error",
 )
+
+PROCESS_COLUMNS = ("process_wall_ns", "cpu_user_ns", "cpu_system_ns")
+V2_COLUMNS = V1_COLUMNS[:-1] + PROCESS_COLUMNS + ("error",)
 
 LEGACY_REQUIRED_COLUMNS = {
     "language",
@@ -142,12 +147,15 @@ class Observation:
     error: str
     precision_lost: bool
     source_line: int
+    process_wall_ns: Optional[int] = None
+    cpu_user_ns: Optional[int] = None
+    cpu_system_ns: Optional[int] = None
 
     def canonical_throughput_gib_s(self) -> Optional[float]:
-        """Return throughput derived from raw v1 values where possible."""
+        """Return throughput derived from raw values where possible."""
 
         if (
-            self.source_schema == SCHEMA_ID
+            self.source_schema in SUPPORTED_SCHEMAS
             and self.file_bytes is not None
             and self.duration_ns is not None
             and self.duration_ns > 0
@@ -229,7 +237,7 @@ class Summary:
 
 
 def read_measurements(path: Any) -> List[Observation]:
-    """Read canonical v1 or historical v0 CSV rows.
+    """Read canonical v2, v1 or historical v0 CSV rows.
 
     ``throughput_gb_s`` in a v0 file is interpreted as GiB/s because that is
     how the historical binaries computed it.  Milliseconds are promoted to
@@ -257,14 +265,16 @@ def read_measurements(path: Any) -> List[Observation]:
 
         headers = set(fieldnames)
         if "duration_ns" in headers or "throughput_gib_s" in headers:
-            missing = [name for name in V1_COLUMNS if name not in headers]
+            v2 = bool(headers.intersection(PROCESS_COLUMNS))
+            required = V2_COLUMNS if v2 else V1_COLUMNS
+            missing = [name for name in required if name not in headers]
             if missing:
                 raise EvidenceError(
-                    "v1 measurement CSV {} is missing columns: {}".format(
+                    "measurement CSV {} is missing columns: {}".format(
                         csv_path, ", ".join(missing)
                     )
                 )
-            parser = _parse_v1_row
+            parser = _parse_run_row
         else:
             missing_legacy = sorted(LEGACY_REQUIRED_COLUMNS.difference(headers))
             if missing_legacy:
@@ -291,7 +301,7 @@ def read_measurements(path: Any) -> List[Observation]:
     return observations
 
 
-def _parse_v1_row(row: Mapping[str, str], row_number: int) -> Observation:
+def _parse_run_row(row: Mapping[str, str], row_number: int) -> Observation:
     status = _required_text(row, "status")
     phase = _required_text(row, "phase")
     if phase not in ("warmup", "measurement"):
@@ -304,8 +314,12 @@ def _parse_v1_row(row: Mapping[str, str], row_number: int) -> Observation:
             )
         )
 
+    v2 = "process_wall_ns" in row
     observation = Observation(
-        source_schema=SCHEMA_ID,
+        source_schema=SCHEMA_ID if v2 else V1_SCHEMA_ID,
+        process_wall_ns=_optional_int(row, "process_wall_ns", minimum=1),
+        cpu_user_ns=_optional_int(row, "cpu_user_ns", minimum=0),
+        cpu_system_ns=_optional_int(row, "cpu_system_ns", minimum=0),
         timestamp_utc=timestamp_utc,
         phase=phase,
         execution_index=_required_int(row, "execution_index", minimum=1),
@@ -344,12 +358,21 @@ def _parse_v1_row(row: Mapping[str, str], row_number: int) -> Observation:
         ):
             if value is None:
                 missing.append(name)
+        if v2:
+            missing.extend(key for key in PROCESS_COLUMNS if getattr(observation, key) is None)
+            if observation.peak_rss_kib is None or observation.peak_rss_kib <= 0:
+                raise EvidenceError("successful v2 row requires positive peak_rss_kib")
         if missing:
             raise EvidenceError(
-                "successful v1 row has blank fields: {}".format(", ".join(missing))
+                "successful row has blank fields: {}".format(", ".join(missing))
             )
         if observation.duration_ns == 0:
-            raise EvidenceError("successful v1 row must have duration_ns > 0")
+            raise EvidenceError("successful row must have duration_ns > 0")
+        if v2:
+            if observation.process_wall_ns < observation.duration_ns:
+                raise EvidenceError("process_wall_ns is shorter than algorithm duration")
+            if observation.cpu_user_ns + observation.cpu_system_ns == 0:
+                raise EvidenceError("successful v2 row requires positive CPU time")
 
     return observation
 
@@ -558,7 +581,7 @@ def _robust_statistics(values: Sequence[float]) -> Dict[str, float]:
 
 
 def _percentile(ordered: Sequence[float], fraction: float) -> float:
-    """Linear-interpolation percentile, stable on Python 3.7."""
+    """Linear-interpolation percentile, stable on Python 3.8."""
 
     if not ordered:
         raise EvidenceError("cannot compute percentile of an empty sample")
@@ -612,7 +635,7 @@ def build_summary_document(
 
     summaries = summarize_observations(rows)
     return {
-        "schema": SCHEMA_ID,
+        "schema": _manifest_schema(manifest),
         "run_id": manifest.get("run_id", ""),
         "classification": manifest.get("classification", "local_exploratory"),
         "completed_at_utc": manifest.get("completed_at_utc"),
@@ -623,7 +646,9 @@ def build_summary_document(
             "primary": "median",
             "variability": ["median_absolute_deviation", "interquartile_range"],
             "iqr_method": "linear interpolation at p25 and p75",
-            "throughput_source": "file_bytes divided by duration_ns for v1",
+            "throughput_source": "file_bytes divided by duration_ns for " + (
+                "v2" if _manifest_schema(manifest) == SCHEMA_ID else "v1"
+            ),
             "warmups_included": False,
             "correctness_required": True,
         },
@@ -1099,8 +1124,8 @@ def _validate_run_contents(run_path: Path, publication: bool) -> List[str]:
         errors.append(str(exc))
 
     if rows:
-        if any(row.source_schema != SCHEMA_ID for row in rows):
-            errors.append("legacy v0 measurements cannot form a v1 evidence run")
+        if any(row.source_schema != _manifest_schema(manifest) for row in rows):
+            errors.append("measurements do not match manifest schema")
         errors.extend(_execution_errors(manifest, rows, require_success=True))
     else:
         errors.append("measurements.csv contains no observations")
@@ -1247,10 +1272,10 @@ def _finalization_input_errors(
     manifest: Mapping[str, Any], rows: Sequence[Observation]
 ) -> List[str]:
     errors = []
-    if _manifest_schema(manifest) != SCHEMA_ID:
+    if _manifest_schema(manifest) not in SUPPORTED_SCHEMAS:
         errors.append(
             "manifest schema must be {}, got {!r}".format(
-                SCHEMA_ID, _manifest_schema(manifest)
+                SUPPORTED_SCHEMAS, _manifest_schema(manifest)
             )
         )
     run_id = manifest.get("run_id")
@@ -1272,8 +1297,8 @@ def _finalization_input_errors(
         errors.append("manifest benchmark must be an object")
     if not rows:
         errors.append("measurements.csv contains no observations")
-    if any(row.source_schema != SCHEMA_ID for row in rows):
-        errors.append("finalization requires v1 observations; legacy v0 is historical only")
+    if any(row.source_schema != _manifest_schema(manifest) for row in rows):
+        errors.append("observations must match manifest schema; legacy v0 is historical only")
     if not errors:
         errors.extend(_execution_errors(manifest, rows, require_success=True))
     return _deduplicate(errors)
@@ -1283,10 +1308,10 @@ def _manifest_errors(
     manifest: Mapping[str, Any], publication: bool
 ) -> List[str]:
     errors = []
-    if _manifest_schema(manifest) != SCHEMA_ID:
+    if _manifest_schema(manifest) not in SUPPORTED_SCHEMAS:
         errors.append(
             "manifest schema must be {}, got {!r}".format(
-                SCHEMA_ID, _manifest_schema(manifest)
+                SUPPORTED_SCHEMAS, _manifest_schema(manifest)
             )
         )
     run_id = manifest.get("run_id")
@@ -2198,7 +2223,7 @@ def _publication_errors(
                 )
             )
 
-    if any(row.source_schema != SCHEMA_ID for row in rows):
+    if any(row.source_schema != _manifest_schema(manifest) for row in rows):
         errors.append("legacy observations are not publishable")
     for row in rows:
         if (
@@ -2600,7 +2625,7 @@ def _parse_utc_timestamp(value: Any) -> Optional[_datetime.datetime]:
 
 def _utc_now() -> str:
     return (
-        _datetime.datetime.utcnow()
+        _datetime.datetime.now(_datetime.timezone.utc)
         .replace(tzinfo=None)
         .isoformat(timespec="microseconds")
         + "Z"

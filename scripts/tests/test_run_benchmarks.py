@@ -287,7 +287,24 @@ class RunBenchmarksTests(unittest.TestCase):
                 output, "rust", "local-hashset", 1
             )
 
-    def test_measurement_row_uses_only_v1_column_names(self):
+    def test_execution_reports_only_this_process_cpu_deltas(self):
+        samples = [SimpleNamespace(ru_utime=10, ru_stime=15),
+                   SimpleNamespace(ru_utime=12.5, ru_stime=15.5)]
+        result = SimpleNamespace(returncode=0, stdout="ok")
+        with mock.patch.object(run_benchmarks.resource, "getrusage", side_effect=samples), \
+                mock.patch.object(run_benchmarks.time, "monotonic_ns", side_effect=[5, 2000000005]), \
+                mock.patch.object(run_benchmarks.subprocess, "run", return_value=result):
+            code, text, usage = run_benchmarks.execute_one(
+                Path("test"), "local-hashset", 4, Path("fixture")
+            )
+        self.assertEqual((code, text), (0, "ok"))
+        self.assertEqual(usage, {
+            "process_wall_ns": 2_000_000_000,
+            "cpu_user_ns": 2_500_000_000,
+            "cpu_system_ns": 500_000_000,
+        })
+
+    def test_measurement_row_uses_only_v2_column_names(self):
         row = run_benchmarks.empty_row(
             "measurement",
             1,

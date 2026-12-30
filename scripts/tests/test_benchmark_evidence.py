@@ -21,7 +21,7 @@ from benchmark_evidence import (  # noqa: E402
     LEGACY_SCHEMA_ID,
     MANIFEST_NAME,
     MEASUREMENTS_NAME,
-    SCHEMA_ID,
+    V1_SCHEMA_ID,
     SUMMARY_JSON_NAME,
     SUMMARY_MARKDOWN_NAME,
     V1_COLUMNS,
@@ -184,7 +184,7 @@ class EvidenceTestCase(unittest.TestCase):
 
         dataset_bytes = self.dataset.read_bytes()
         manifest = {
-            "schema_version": SCHEMA_ID,
+            "schema_version": V1_SCHEMA_ID,
             "run_id": run_id,
             "status": "running",
             "classification": "local_exploratory",
@@ -435,6 +435,49 @@ class EvidenceTestCase(unittest.TestCase):
             writer.writeheader()
             writer.writerows(rows)
 
+    def make_v2_run(self):
+        run_dir = self.make_run()
+        manifest = evidence_module.load_manifest(run_dir)
+        manifest["schema_version"] = evidence_module.SCHEMA_ID
+        self.write_manifest(run_dir, manifest)
+        path = run_dir / MEASUREMENTS_NAME
+        with path.open() as handle:
+            rows = list(csv.DictReader(handle))
+        for row in rows:
+            row.update(process_wall_ns=2_000_000_000, cpu_user_ns=2_500_000_000,
+                       cpu_system_ns=500_000_000)
+        self.write_v2_rows(path, rows)
+        return run_dir, rows
+
+    @staticmethod
+    def write_v2_rows(path, rows):
+        with path.open("w", newline="") as handle:
+            writer = csv.DictWriter(handle, fieldnames=evidence_module.V2_COLUMNS)
+            writer.writeheader()
+            writer.writerows(rows)
+
+    def test_resource_provenance_is_required_for_v2(self):
+        run_dir, rows = self.make_v2_run()
+        path = run_dir / MEASUREMENTS_NAME
+        for changes in (
+            {"process_wall_ns": 0}, {"process_wall_ns": 5},
+            {"cpu_user_ns": -1}, {"cpu_system_ns": ""},
+            {"cpu_user_ns": 0, "cpu_system_ns": 0},
+            {"peak_rss_kib": -1}, {"peak_rss_kib": ""},
+        ):
+            with self.subTest(changes=changes):
+                self.write_v2_rows(path, [dict(rows[1], **changes)])
+                with self.assertRaises(EvidenceError):
+                    read_measurements(path)
+
+    def test_v1_cannot_be_relabelled_as_v2(self):
+        run_dir = self.make_run()
+        manifest = evidence_module.load_manifest(run_dir)
+        manifest["schema_version"] = evidence_module.SCHEMA_ID
+        self.write_manifest(run_dir, manifest)
+        with self.assertRaisesRegex(EvidenceError, "match manifest schema"):
+            finalize_run(run_dir)
+
     def test_legacy_reader_preserves_semantics_and_precision_loss(self):
         path = self.root / "legacy.csv"
         path.write_text(
@@ -459,7 +502,7 @@ class EvidenceTestCase(unittest.TestCase):
         for index, value in enumerate(values, start=1):
             rows.append(
                 Observation(
-                    source_schema=SCHEMA_ID,
+                    source_schema=V1_SCHEMA_ID,
                     timestamp_utc="2026-07-31T12:00:00Z",
                     phase="measurement",
                     execution_index=index,
@@ -510,7 +553,7 @@ class EvidenceTestCase(unittest.TestCase):
         ):
             rows.append(
                 Observation(
-                    source_schema=SCHEMA_ID,
+                    source_schema=V1_SCHEMA_ID,
                     timestamp_utc="2026-07-31T12:00:00Z",
                     phase="measurement",
                     execution_index=index,

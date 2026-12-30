@@ -15,6 +15,7 @@ import os
 import platform
 import random
 import re
+import resource
 import shlex
 import shutil
 import signal
@@ -26,8 +27,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
+from benchmark_evidence import SCHEMA_ID as SCHEMA_VERSION, V2_COLUMNS as MEASUREMENT_COLUMNS
 
-SCHEMA_VERSION = "linerate.benchmark_evidence/v1"
 BITMAP_BYTES = 512 * 1024 * 1024
 SUPPORTED_LANGUAGES = ("go", "rust")
 SAFE_RUN_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
@@ -47,30 +48,6 @@ SUPPORTED_VARIANTS = (
     "local-bitmap",
     "local-hashset",
     "streaming-hashset",
-)
-MEASUREMENT_COLUMNS = (
-    "timestamp_utc",
-    "phase",
-    "repetition",
-    "execution_index",
-    "cache_mode",
-    "language",
-    "variant",
-    "workers",
-    "status",
-    "exit_code",
-    "file_bytes",
-    "expected_unique",
-    "observed_unique",
-    "correctness_passed",
-    "duration_ns",
-    "parse_collect_ns",
-    "merge_count_ns",
-    "throughput_gib_s",
-    "peak_rss_kib",
-    "minor_page_faults",
-    "major_page_faults",
-    "error",
 )
 
 
@@ -685,11 +662,10 @@ def drop_cache(repo_root: Path) -> Tuple[int, str]:
 
 def execute_one(
     binary: Path,
-    language: str,
     variant: str,
     workers: int,
     dataset: Path,
-) -> Tuple[int, str]:
+) -> Tuple[int, str, Dict[str, int]]:
     argv = (
         str(binary),
         "--variant",
@@ -701,6 +677,9 @@ def execute_one(
         "--format",
         "json",
     )
+    # The matrix is serial. No other child may be reaped in this interval.
+    before = resource.getrusage(resource.RUSAGE_CHILDREN)
+    started = time.monotonic_ns()
     completed = subprocess.run(
         argv,
         stdout=subprocess.PIPE,
@@ -708,7 +687,13 @@ def execute_one(
         universal_newlines=True,
         check=False,
     )
-    return completed.returncode, completed.stdout.strip()
+    elapsed = time.monotonic_ns() - started
+    after = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return completed.returncode, completed.stdout.strip(), {
+        "process_wall_ns": elapsed,
+        "cpu_user_ns": round((after.ru_utime - before.ru_utime) * 1_000_000_000),
+        "cpu_system_ns": round((after.ru_stime - before.ru_stime) * 1_000_000_000),
+    }
 
 
 def compact_error(value: str) -> str:
@@ -748,6 +733,9 @@ def empty_row(
         "merge_count_ns": "",
         "throughput_gib_s": "",
         "peak_rss_kib": "",
+        "process_wall_ns": "",
+        "cpu_user_ns": "",
+        "cpu_system_ns": "",
         "minor_page_faults": "",
         "major_page_faults": "",
         "error": "",
@@ -1058,6 +1046,14 @@ def limitations(
             ),
         },
         {
+            "id": "process-resources",
+            "detail": (
+                "CPU utilization covers process launch through exit, including startup. "
+                "100% means one logical CPU. Peak RSS includes resident mapped pages "
+                "and runtime memory."
+            ),
+        },
+        {
             "id": "language-comparison",
             "detail": (
                 "Go/Rust numbers are subordinate implementation observations. Build "
@@ -1359,9 +1355,10 @@ def run(args: argparse.Namespace) -> Path:
                         continue
 
                 binary = staging / binaries[language]["path"]
-                exit_code, output = execute_one(
-                    binary, language, variant, workers, args.dataset
+                exit_code, output, usage = execute_one(
+                    binary, variant, workers, args.dataset
                 )
+                row.update(usage)
                 row["exit_code"] = exit_code
                 if exit_code != 0:
                     row["status"] = "failed"
