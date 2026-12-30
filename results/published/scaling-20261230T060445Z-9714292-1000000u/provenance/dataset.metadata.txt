@@ -1,0 +1,12 @@
+schema_version=linerate.dataset/v1
+created_at_utc=2026-12-30T06:04:55Z
+output=/tmp/linerate-build-B8cC1rya/source/data/ips_1gb_1000000u_s42_uniform.txt
+target_bytes=1073741824
+written_bytes=1073741831
+sha256=53d00c485d21da32cc4787c08c9dd678f9d3b004b1b030a00a28632c70897431
+requested_unique=1000000
+actual_unique=1000000
+seed=42
+distribution=uniform
+size_gb=1
+status=ok

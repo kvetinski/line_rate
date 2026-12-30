@@ -132,7 +132,8 @@ test-runner:
 	$(MAKE) --no-print-directory validate-run RUN="$$root/smoke"
 
 # Validate every comparison linked in the README, including missing directories.
-FEATURED_RUNS := scaling-20261230T060212Z-9714292-1100u
+FEATURED_RUNS := scaling-20261230T060212Z-9714292-1100u \
+	scaling-20261230T060445Z-9714292-1000000u
 
 check-published:
 	@set -e; for run in results/published/*; do \

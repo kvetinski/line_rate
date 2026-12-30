@@ -1,0 +1,445 @@
+{
+  "classification": "verified_published",
+  "completed_at_utc": "2026-12-30T06:12:05.846908Z",
+  "dataset": {
+    "expected_unique": 1000000,
+    "size_bytes": 1073741831
+  },
+  "groups": [
+    {
+      "cache_mode": "preloaded",
+      "cpu_percent": {
+        "iqr": 0.0256242941948841,
+        "mad": 0.011623193184199465,
+        "median": 100.2866189419498,
+        "q1": 100.27863532966731,
+        "q3": 100.3042596238622
+      },
+      "duration_ns": {
+        "iqr": 766802371.75,
+        "mad": 370955045.0,
+        "median": 7485088851.5,
+        "q1": 7159802638.75,
+        "q3": 7926605010.5
+      },
+      "expected_unique": 1000000,
+      "language": "go",
+      "peak_rss_mib": {
+        "iqr": 2.21875,
+        "mad": 0.123046875,
+        "median": 1076.037109375,
+        "q1": 1073.853515625,
+        "q3": 1076.072265625
+      },
+      "precision_lost": false,
+      "sample_count": 10,
+      "source_schema": "linerate.benchmark_evidence/v2",
+      "throughput_gib_s": {
+        "iqr": 0.013511696007280832,
+        "mad": 0.006864115867019807,
+        "median": 0.13370149815718296,
+        "q1": 0.1261664524968068,
+        "q3": 0.13967814850408763
+      },
+      "variant": "local-hashset",
+      "workers": 1
+    },
+    {
+      "cache_mode": "preloaded",
+      "cpu_percent": {
+        "iqr": 0.9702707850041463,
+        "mad": 0.46809221584676663,
+        "median": 194.56078608144335,
+        "q1": 193.92324394269713,
+        "q3": 194.89351472770127
+      },
+      "duration_ns": {
+        "iqr": 160585416.75,
+        "mad": 84550359.0,
+        "median": 4908462592.0,
+        "q1": 4802951235.25,
+        "q3": 4963536652.0
+      },
+      "expected_unique": 1000000,
+      "language": "go",
+      "peak_rss_mib": {
+        "iqr": 0.4892578125,
+        "mad": 0.3984375,
+        "median": 1085.357421875,
+        "q1": 1084.9541015625,
+        "q3": 1085.443359375
+      },
+      "precision_lost": false,
+      "sample_count": 10,
+      "source_schema": "linerate.benchmark_evidence/v2",
+      "throughput_gib_s": {
+        "iqr": 0.00673590248228334,
+        "mad": 0.003537178528251833,
+        "median": 0.20374406509468365,
+        "q1": 0.20146943547860746,
+        "q3": 0.2082053379608908
+      },
+      "variant": "local-hashset",
+      "workers": 2
+    },
+    {
+      "cache_mode": "preloaded",
+      "cpu_percent": {
+        "iqr": 9.354074905397738,
+        "mad": 5.595728509230241,
+        "median": 358.3512302250595,
+        "q1": 354.35848224533663,
+        "q3": 363.71255715073437
+      },
+      "duration_ns": {
+        "iqr": 110494661.75,
+        "mad": 64075593.0,
+        "median": 3023184567.5,
+        "q1": 2985845373.75,
+        "q3": 3096340035.5
+      },
+      "expected_unique": 1000000,
+      "language": "go",
+      "peak_rss_mib": {
+        "iqr": 1.9384765625,
+        "mad": 0.423828125,
+        "median": 1137.31640625,
+        "q1": 1137.0029296875,
+        "q3": 1138.94140625
+      },
+      "precision_lost": false,
+      "sample_count": 10,
+      "source_schema": "linerate.benchmark_evidence/v2",
+      "throughput_gib_s": {
+        "iqr": 0.011953235990637467,
+        "mad": 0.007036385518006866,
+        "median": 0.33078900383943316,
+        "q1": 0.3229641280592186,
+        "q3": 0.33491736404985606
+      },
+      "variant": "local-hashset",
+      "workers": 4
+    },
+    {
+      "cache_mode": "preloaded",
+      "cpu_percent": {
+        "iqr": 17.808727246971443,
+        "mad": 6.078217961032863,
+        "median": 605.3212178769136,
+        "q1": 591.1001264672782,
+        "q3": 608.9088537142496
+      },
+      "duration_ns": {
+        "iqr": 89800425.0,
+        "mad": 23060790.0,
+        "median": 2077334735.5,
+        "q1": 2063310217.0,
+        "q3": 2153110642.0
+      },
+      "expected_unique": 1000000,
+      "language": "go",
+      "peak_rss_mib": {
+        "iqr": 5.591796875,
+        "mad": 3.220703125,
+        "median": 1223.646484375,
+        "q1": 1221.61328125,
+        "q3": 1227.205078125
+      },
+      "precision_lost": false,
+      "sample_count": 10,
+      "source_schema": "linerate.benchmark_evidence/v2",
+      "throughput_gib_s": {
+        "iqr": 0.020205091870138525,
+        "mad": 0.005402222016583802,
+        "median": 0.48139241840133834,
+        "q1": 0.4644530736591751,
+        "q3": 0.4846581655293136
+      },
+      "variant": "local-hashset",
+      "workers": 8
+    },
+    {
+      "cache_mode": "preloaded",
+      "cpu_percent": {
+        "iqr": 54.23413702215055,
+        "mad": 28.79263233765579,
+        "median": 787.394024475046,
+        "q1": 760.7107770080825,
+        "q3": 814.944914030233
+      },
+      "duration_ns": {
+        "iqr": 174518584.0,
+        "mad": 88013597.5,
+        "median": 2289502495.0,
+        "q1": 2205403377.75,
+        "q3": 2379921961.75
+      },
+      "expected_unique": 1000000,
+      "language": "go",
+      "peak_rss_mib": {
+        "iqr": 9.0859375,
+        "mad": 5.09765625,
+        "median": 1400.609375,
+        "q1": 1395.033203125,
+        "q3": 1404.119140625
+      },
+      "precision_lost": false,
+      "sample_count": 10,
+      "source_schema": "linerate.benchmark_evidence/v2",
+      "throughput_gib_s": {
+        "iqr": 0.03322144530965282,
+        "mad": 0.017420553182720178,
+        "median": 0.4368178125210882,
+        "q1": 0.4202115275149953,
+        "q3": 0.4534329728246481
+      },
+      "variant": "local-hashset",
+      "workers": 16
+    },
+    {
+      "cache_mode": "preloaded",
+      "cpu_percent": {
+        "iqr": 0.018311397962264664,
+        "mad": 0.005385707063645384,
+        "median": 99.98635946120424,
+        "q1": 99.97207755897512,
+        "q3": 99.99038895693738
+      },
+      "duration_ns": {
+        "iqr": 737463716.0,
+        "mad": 326227475.0,
+        "median": 4570783675.5,
+        "q1": 4302954050.0,
+        "q3": 5040417766.0
+      },
+      "expected_unique": 1000000,
+      "language": "rust",
+      "peak_rss_mib": {
+        "iqr": 0.1748046875,
+        "mad": 0.099609375,
+        "median": 1046.142578125,
+        "q1": 1046.0361328125,
+        "q3": 1046.2109375
+      },
+      "precision_lost": false,
+      "sample_count": 10,
+      "source_schema": "linerate.benchmark_evidence/v2",
+      "throughput_gib_s": {
+        "iqr": 0.03390032538902393,
+        "mad": 0.016530356045257155,
+        "median": 0.21901205138953267,
+        "q1": 0.19849849071125397,
+        "q3": 0.2323988161002779
+      },
+      "variant": "local-hashset",
+      "workers": 1
+    },
+    {
+      "cache_mode": "preloaded",
+      "cpu_percent": {
+        "iqr": 4.475382587326408,
+        "mad": 1.2337725153885373,
+        "median": 194.21509218417802,
+        "q1": 190.08973281599907,
+        "q3": 194.56511540332548
+      },
+      "duration_ns": {
+        "iqr": 219712336.5,
+        "mad": 98493933.5,
+        "median": 3716141234.0,
+        "q1": 3626316482.75,
+        "q3": 3846028819.25
+      },
+      "expected_unique": 1000000,
+      "language": "rust",
+      "peak_rss_mib": {
+        "iqr": 0.2880859375,
+        "mad": 0.169921875,
+        "median": 1056.072265625,
+        "q1": 1055.953125,
+        "q3": 1056.2412109375
+      },
+      "precision_lost": false,
+      "sample_count": 10,
+      "source_schema": "linerate.benchmark_evidence/v2",
+      "throughput_gib_s": {
+        "iqr": 0.015686194088495586,
+        "mad": 0.007327165812520575,
+        "median": 0.26909678917389473,
+        "q1": 0.26007580610282677,
+        "q3": 0.27576200019132235
+      },
+      "variant": "local-hashset",
+      "workers": 2
+    },
+    {
+      "cache_mode": "preloaded",
+      "cpu_percent": {
+        "iqr": 14.172171395243879,
+        "mad": 6.4734061382475545,
+        "median": 371.49328112607617,
+        "q1": 360.52766605719063,
+        "q3": 374.6998374524345
+      },
+      "duration_ns": {
+        "iqr": 69176986.5,
+        "mad": 34841289.0,
+        "median": 2710912183.5,
+        "q1": 2685484025.5,
+        "q3": 2754661012.0
+      },
+      "expected_unique": 1000000,
+      "language": "rust",
+      "peak_rss_mib": {
+        "iqr": 0.2529296875,
+        "mad": 0.125,
+        "median": 1076.490234375,
+        "q1": 1076.30859375,
+        "q3": 1076.5615234375
+      },
+      "precision_lost": false,
+      "sample_count": 10,
+      "source_schema": "linerate.benchmark_evidence/v2",
+      "throughput_gib_s": {
+        "iqr": 0.009352701450498935,
+        "mad": 0.004728573418628729,
+        "median": 0.3688797817443764,
+        "q1": 0.36302149934210604,
+        "q3": 0.37237420079260497
+      },
+      "variant": "local-hashset",
+      "workers": 4
+    },
+    {
+      "cache_mode": "preloaded",
+      "cpu_percent": {
+        "iqr": 18.04630859937629,
+        "mad": 8.687254266384514,
+        "median": 680.7040420531257,
+        "q1": 669.7352885375609,
+        "q3": 687.7815971369372
+      },
+      "duration_ns": {
+        "iqr": 95830955.5,
+        "mad": 39313204.0,
+        "median": 1892884522.0,
+        "q1": 1876219877.75,
+        "q3": 1972050833.25
+      },
+      "expected_unique": 1000000,
+      "language": "rust",
+      "peak_rss_mib": {
+        "iqr": 0.142578125,
+        "mad": 0.080078125,
+        "median": 1117.017578125,
+        "q1": 1116.919921875,
+        "q3": 1117.0625
+      },
+      "precision_lost": false,
+      "sample_count": 10,
+      "source_schema": "linerate.benchmark_evidence/v2",
+      "throughput_gib_s": {
+        "iqr": 0.025892749894712797,
+        "mad": 0.011244738675016686,
+        "median": 0.5282967638712923,
+        "q1": 0.5070952236449252,
+        "q3": 0.532987973539638
+      },
+      "variant": "local-hashset",
+      "workers": 8
+    },
+    {
+      "cache_mode": "preloaded",
+      "cpu_percent": {
+        "iqr": 43.639251766405664,
+        "mad": 22.986897371669954,
+        "median": 1043.9963769745334,
+        "q1": 1019.2146192992947,
+        "q3": 1062.8538710657003
+      },
+      "duration_ns": {
+        "iqr": 78635971.5,
+        "mad": 42384842.5,
+        "median": 1669501352.0,
+        "q1": 1624060963.25,
+        "q3": 1702696934.75
+      },
+      "expected_unique": 1000000,
+      "language": "rust",
+      "peak_rss_mib": {
+        "iqr": 0.2880859375,
+        "mad": 0.16015625,
+        "median": 1197.91015625,
+        "q1": 1197.734375,
+        "q3": 1198.0224609375
+      },
+      "precision_lost": false,
+      "sample_count": 10,
+      "source_schema": "linerate.benchmark_evidence/v2",
+      "throughput_gib_s": {
+        "iqr": 0.028448146128735252,
+        "mad": 0.015352669285342735,
+        "median": 0.5989898978454167,
+        "q1": 0.5873055061670595,
+        "q3": 0.6157536522957947
+      },
+      "variant": "local-hashset",
+      "workers": 16
+    }
+  ],
+  "limitations": [
+    {
+      "detail": "The validator counted records and computed SHA-256 in one sequential scan, which was the final intentional preload before the execution plan. Residency was not measured or guaranteed; this is not a claim that the full dataset remained warm.",
+      "id": "cache-residency"
+    },
+    {
+      "detail": "The runner records process affinity but does not pin CPUs unless the caller constrains affinity externally.",
+      "id": "cpu-affinity"
+    },
+    {
+      "detail": "CPU governor is recorded when discoverable; instantaneous frequency and thermal throttling are not controlled by the runner.",
+      "id": "frequency-thermal"
+    },
+    {
+      "detail": "mmap variants time scanning after the mapping is created; the streaming variant includes open/read work. Page faults during scan remain inside mmap timing.",
+      "id": "measurement-boundary"
+    },
+    {
+      "detail": "CPU utilization covers process launch through exit, including startup. 100% means one logical CPU. Peak RSS includes resident mapped pages and runtime memory.",
+      "id": "process-resources"
+    },
+    {
+      "detail": "Go/Rust numbers are subordinate implementation observations. Build profile and flags must be read before comparing languages.",
+      "id": "language-comparison"
+    }
+  ],
+  "published_at_utc": "2026-12-30T06:12:05.836892Z",
+  "row_counts": {
+    "eligible_measurements": 100,
+    "excluded": {
+      "correctness": 0,
+      "invalid_measurement": 0,
+      "non_ok_status": 0,
+      "nonzero_exit": 0,
+      "warmup": 10
+    },
+    "raw": 110
+  },
+  "run_id": "scaling-20261230T060445Z-9714292-1000000u",
+  "schema": "linerate.benchmark_evidence/v2",
+  "source_measurements": "measurements.csv",
+  "source_schemas": [
+    "linerate.benchmark_evidence/v2"
+  ],
+  "statistics": {
+    "correctness_required": true,
+    "iqr_method": "linear interpolation at p25 and p75",
+    "primary": "median",
+    "throughput_source": "file_bytes divided by duration_ns for v2",
+    "variability": [
+      "median_absolute_deviation",
+      "interquartile_range"
+    ],
+    "warmups_included": false
+  }
+}
