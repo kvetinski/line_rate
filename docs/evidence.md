@@ -45,7 +45,8 @@ is classified as verified published evidence. Publication revalidates and
 copies the complete evidence directory to `results/published/`. Promotion is
 deliberate; generating a run does not publish it.
 
-There are currently no verified published runs checked into this repository.
+The [results index](../results/README.md) links the verified worker sweeps,
+their workload definitions and the matching machine and build records.
 
 ## Versioned Run Layout
 

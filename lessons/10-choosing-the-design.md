@@ -38,7 +38,13 @@ Useful evidence before choosing:
 
 ## Common Wrong Conclusion
 
-"The final tutorial variant is always the winner" is the wrong framing. The historical run suggests that worker-local sets are worth investigating for its low-cardinality dataset, but that evidence has incomplete provenance. High-cardinality inputs and memory limits can reverse the trade-off.
+The last tutorial step does not establish which representation wins.
+In the [verified sweeps](../results/README.md), Go gained throughput
+from eight to sixteen workers with 1,100 unique addresses, then lost
+throughput over that same step with one million addresses. On the larger
+set the extra merge work exceeded the collection savings. These sweeps
+compare worker counts within one algorithm. Testing the bitmap hypothesis
+requires separate matched measurements.
 
 ## Language Differences
 
@@ -57,7 +63,7 @@ LineRate is a Linux-first performance lab and tutorial, not a general IP-process
 - `mmap` is not suitable for sockets, pipes, or every deployment environment.
 - Worker-local bitmaps require 512 MiB per worker before overhead.
 - Results change with input distribution, disk, RAM, CPU, kernel, filesystem, and cache state.
-- The repository currently contains no verified published run eligible for a headline throughput claim.
+- The verified comparisons cover two 1 GiB uniform inputs and a single host.
 
 Use `make smoke` to check cross-language correctness quickly. Use the versioned runner and publication gate before treating a performance result as evidence; see [Benchmark Methodology](09-benchmark-methodology.md) and the [Evidence Policy](../docs/evidence.md).
 

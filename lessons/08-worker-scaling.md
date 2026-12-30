@@ -76,6 +76,14 @@ Only measured, successful, correctness-passing rows enter summaries.
 
 If throughput stops improving, the program may be bottlenecked outside normal CPU instruction throughput. If throughput gets worse, extra workers may be adding contention, cache pressure, scheduling overhead, or merge cost.
 
+## Verified example
+
+On the [1,100-address workload](../results/published/scaling-20261230T060212Z-9714292-1100u/summary.md),
+the Rust median increased from 4.108 GiB/s at eight workers to 4.149 GiB/s
+at sixteen. At the same time the IQR widened from 0.207 to 0.601 GiB/s and
+median process CPU increased from 644% to 1,081%. Eight workers make a
+reasonable starting point on this host when CPU budget matters.
+
 ## Historical Observation
 
 > **Historical exploratory evidence with incomplete environment provenance.**

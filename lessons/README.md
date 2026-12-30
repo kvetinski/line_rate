@@ -59,7 +59,12 @@ The lessons use both Go and Rust to show how file access, parsing, memory layout
 
 The `DATASET_GB=0.000001` commands in lessons are execution checks. The repository-level `make smoke` command is the stronger fast gate: it generates tiny deterministic workloads, validates them, runs representative Go and Rust variants, and compares every result with the same expected count. Throughput from either path is not meaningful.
 
-The tracked CSVs and charts under [results/](../results/) are **Historical exploratory evidence with incomplete environment provenance.** They remain useful for following the investigation, but they are not eligible for authoritative or universal throughput claims. New local runs remain exploratory until they pass the documented publication gate; see the [Evidence Policy](../docs/evidence.md).
+The [verified worker sweeps](../results/README.md) use the maintained Go
+and Rust binaries. Each published bundle contains raw observations, charts,
+builds and a manifest. Run `make check-published` to verify them offline.
+The [curated CSVs](../results/curated/) from June 2026 remain historical
+exploratory evidence with incomplete provenance. See the
+[evidence policy](../docs/evidence.md) for the publication requirements.
 
 ## Reasoning Pattern
 

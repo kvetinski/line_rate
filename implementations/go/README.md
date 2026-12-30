@@ -19,7 +19,7 @@ make tutorial DATASET_GB=0.000001 STEP=step-01-naive
 Lessons 01–04 are execution demonstrations, not publishable benchmark
 evidence. The step folders intentionally duplicate some logic so the tutorial
 progression remains visible. The [benchmark](benchmark) module is the
-maintained implementation used by v1 evidence runs and the portable/default
+maintained implementation used by v2 evidence runs and the portable/default
 and optional native-machine build profiles. Repository gates cover formatting,
 `go vet`, unit and randomized tests, race detection, cross-language cases, and
 evidence validation.

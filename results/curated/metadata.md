@@ -43,7 +43,7 @@ The historical pass did not capture:
 - balanced execution-order metadata;
 - explicit run-level checksums.
 
-Missing fields remain missing. Current v1 evidence records them or marks them
+Missing fields remain missing. Current v2 evidence records them or marks them
 unavailable; it does not retroactively upgrade this pass.
 
 ## Reported Dataset Context

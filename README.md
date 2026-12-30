@@ -5,54 +5,62 @@
 ![Rust](https://img.shields.io/badge/Rust-1.85.0-000000?logo=rust&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-LineRate is a Linux-first Go/Rust systems-performance lab for one focused
-question:
+LineRate counts unique IPv4 addresses in newline-delimited files on Linux.
+Seven implementation stages in Go and Rust explore where time goes as the
+reader, parser and data structure change. The benchmark holds the algorithm
+fixed to ask a practical question. **When do more workers stop paying off?**
 
-> How should a program count unique IPv4 addresses in a very large
-> newline-delimited file?
+## Go versus Rust at 1 GiB
 
-The answer depends on more than parser speed. LineRate isolates how I/O
-boundaries, `mmap`, page faults, byte parsing, cache traffic, synchronization,
-worker-local memory, merge work, and input cardinality move the bottleneck.
+With 1,100 unique addresses, **eight Rust workers reached a median of 4.108 GiB/s**.
+Doubling the workers increased median CPU use by 68% and throughput by
+only 1%. The throughput difference was smaller than the interquartile
+range at either count. Go gained 13% throughput for 65% more CPU.
 
-## What The Investigation Revealed
+Both implementations used worker-local hash sets on the same preloaded,
+uniform input, with portable builds on a Ryzen 7 5800H (8 cores, 16 threads).
+Each point is the median of 10 measurements after one warm-up.
+Throughput shows the IQR in parentheses. Peak RSS includes mapped input.
+100% CPU means one busy logical CPU.
 
-- Workload shape can dominate algorithm choice. State proportional to observed
-  cardinality can beat a representation sized for the entire IPv4 space.
-- Removing allocation from parsing helps, but synchronization and memory
-  traffic can become the next ceiling.
-- Worker-local state trades memory and merge work for less hot-path
-  contention.
-- `mmap` changes the measurement boundary; it does not make storage or page
-  faults disappear.
-- More workers stop helping when the shared limit becomes memory bandwidth,
-  cache coherence, storage, or merge work.
-- A throughput number is not trustworthy without the dataset, build, machine,
-  cache semantics, execution order, correctness result, and raw observations.
+| Workers | Go GiB/s (IQR) | Rust GiB/s (IQR) | Go RSS MiB | Rust RSS MiB | Go CPU % | Rust CPU % |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 0.292 (0.005) | 0.584 (0.007) | 1026.6 | 1026.4 | 100.2 | 100.0 |
+| 2 | 0.585 (0.013) | 1.142 (0.021) | 1026.7 | 1026.4 | 196.6 | 192.9 |
+| 4 | 1.132 (0.033) | 2.211 (0.034) | 1026.9 | 1026.5 | 376.5 | 362.9 |
+| 8 | 1.974 (0.083) | 4.108 (0.207) | 1027.6 | 1026.6 | 693.1 | 643.8 |
+| 16 | 2.239 (0.265) | 4.149 (0.601) | 1029.1 | 1026.9 | 1145.3 | 1080.8 |
 
-These are systems findings, not a universal Go-versus-Rust ranking.
+![Matched Go and Rust throughput, peak resident memory and CPU utilization by worker count](results/published/scaling-20261230T060212Z-9714292-1100u/scaling.svg)
+
+At 16 workers, Go reached **7.67×** its one-worker throughput and Rust
+**7.10×** its own. These observations cover this host and workload. The
+validator preloaded the file once. Page residency and CPU frequency were
+uncontrolled.
+
+[Verified summary](results/published/scaling-20261230T060212Z-9714292-1100u/summary.md) ·
+[Raw observations](results/published/scaling-20261230T060212Z-9714292-1100u/measurements.csv) ·
+[Run manifest](results/published/scaling-20261230T060212Z-9714292-1100u/manifest.json) ·
+[Machine and reproduction instructions](results/README.md#reproducing-the-worker-sweeps)
+
+Changing the input to [one million unique addresses](results/README.md#1000000-unique-addresses)
+changed the scaling curve. Going from eight to sixteen workers, Go throughput
+fell 9.3% as merge time more than doubled. Rust throughput rose 13.4%.
 
 ## Evidence Status
 
-There are currently no verified published benchmark runs checked into this
-repository.
+The [results index](results/README.md) separates verified comparisons from
+the June 2026 historical data, which lacks complete provenance. Runs under
+`results/runs/` stay local until they pass the
+[publication checks](docs/evidence.md#publication).
 
-| Evidence class | Meaning | Headline eligible |
-|---|---|---|
-| Historical | **Historical exploratory evidence with incomplete environment provenance.** The retained 2026-06-10 CSVs lack important machine, toolchain, commit, and dataset-hash fields. | No |
-| Local exploratory | A versioned run under `results/runs/`, correctness-checked and rich in provenance, but ignored by Git until deliberately promoted. | No |
-| Verified published | A run that passes `make publish-run`, including schema, repetition, correctness, summary, chart, checksum, and limitation checks. | Yes |
+## Quick verification
 
-The tracked historical charts remain useful for studying shapes and forming
-hypotheses. They are not authoritative performance evidence. See the
-[evidence policy](docs/evidence.md) and [historical result
-limitations](results/README.md).
-
-## 60-Second Reviewer Path
-
-On Linux with Go, Rust, Python, Bash, and GNU Make available:
+Verify the evidence offline with Python and GNU Make, then run the small
+correctness demo on Linux with Go, Rust and Bash.
 
 ```bash
+make check-published
 make smoke
 ```
 
@@ -74,7 +82,7 @@ meaningless and the command labels its output `evidence=non-authoritative`.
 | What makes a run publishable? | [Evidence and publication policy](docs/evidence.md) |
 | Where is Rust `unsafe` used and why? | [Unsafe-code invariants](docs/unsafe_code.md) |
 | How does the tutorial progress? | [Lesson map](lessons/README.md) |
-| What can the historical data safely support? | [Historical results](results/README.md) |
+| What can the historical data safely support? | [Historical results](results/README.md#historical-classification) |
 
 ## Architecture At A Glance
 
@@ -114,8 +122,8 @@ make run DATASET_GB=0.01 APPROACH=step-07-local-hashset
 
 For publication-sized benchmark variants, the default protocol uses the
 portable build profile, one warm-up, and five measured repetitions. Tiny
-exploratory inputs default to one measured repetition and are therefore
-publication-ineligible unless `RUN_REPS` is raised to at least five. Every
+exploratory inputs default to one repetition. The featured comparison
+requires a 1 GiB workload and ten measured rounds. Every
 measurement is checked against the validator. The runner balances execution
 order, retains raw rows, and writes an atomic versioned directory under
 `results/runs/`.
@@ -210,13 +218,17 @@ CI, unit tests, Go race tests, Python syntax and unit tests, cross-language
 correctness, evidence-schema rejection cases, documentation links/commands,
 and deterministic result regeneration.
 
-Regenerate only tracked summaries and charts:
+Check promoted evidence from a fresh clone with `make check-published`.
+This verifies the summaries, charts, checksums and executable snapshots
+without running the binaries or downloading the datasets.
+
+Regenerate the historical summaries and charts separately.
 
 ```bash
 make reproduce-results
 ```
 
-The tracked charts and summaries are derived from legacy CSVs through a
+The historical charts and summaries are derived from legacy CSVs through a
 backward-compatible reader. Their titles and summaries retain the historical
 evidence classification.
 
@@ -284,5 +296,4 @@ that permission automatically.
 - `tests/`: shared parser contract cases.
 - `docs/`: architecture, methodology, evidence, memory, concurrency, and
   unsafe-code notes.
-- `results/`: historical exploratory inputs and generated presentation
-  artifacts.
+- `results/`: verified comparisons, raw observations and historical data.
