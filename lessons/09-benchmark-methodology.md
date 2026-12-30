@@ -67,6 +67,7 @@ measurements.csv
 summary.json
 summary.md
 throughput.svg
+scaling.svg
 checksums.sha256
 ```
 
@@ -75,7 +76,8 @@ toolchains, build commands and binary hashes, machine/storage probes, cache
 semantics, dataset SHA-256, validator result, execution plan, and limitations.
 Unavailable probes are explicit.
 
-Raw v1 observations use nanoseconds and `throughput_gib_s`. The old
+Raw v2 observations retain nanosecond timings, `throughput_gib_s`, peak RSS
+and per-process CPU deltas. The old
 `duration_ms` and `throughput_gb_s` fields are accepted only by the historical
 reader.
 
@@ -99,7 +101,7 @@ published picture.
 
 ## Statistics
 
-The primary statistics are median duration and median throughput. Each group
+Each configuration reports median duration, throughput, peak RSS and process CPU use. Each group
 also reports:
 
 - `n`;

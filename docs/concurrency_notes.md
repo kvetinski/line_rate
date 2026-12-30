@@ -114,7 +114,7 @@ More workers can stop helping because of:
 - NUMA placement or cgroup limits.
 
 A worker curve is descriptive of one machine, dataset, build profile, and cache
-mode. The v1 evidence runner records a balanced execution order so worker count
+mode. The evidence runner records a balanced execution order so worker count
 is not confounded with one fixed time-of-run position.
 
 ## Practical Rule

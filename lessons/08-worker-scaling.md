@@ -59,8 +59,9 @@ make run DATASET_GB=1 APPROACH=step-08-worker-scaling WORKERS="1 2 4 8 16 24 32"
 ## Expected Output
 
 The runner prints a versioned run directory, manifest, raw measurements,
-robust summary, and chart. The summary selects a worker count by median
-throughput and reports variability:
+robust summary and charts. The summary lists every configuration and reports
+variability, process CPU and peak RSS. This excerpt illustrates one worker
+count for each language.
 
 ```text
 Language Variant        Workers n Median GiB/s MAD     IQR     Unique

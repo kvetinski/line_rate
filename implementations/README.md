@@ -17,11 +17,10 @@ make tutorial DATASET_GB=0.000001 STEP=step-04-byte-parser
 ```
 
 This handles deterministic dataset generation, validation, machine checks, and
-the selected tutorial executable. Lessons 01–04 are execution demonstrations;
-their simple `results.csv` and chart are not versioned benchmark evidence and
-cannot be published.
+the selected tutorial executable. Lessons 01–04 print a demonstration to the terminal.
+They produce no result directory or publishable artifacts.
 
-Maintained benchmark approaches 05–08 and `full` use the v1 evidence path:
+Maintained benchmark approaches 05–08 and `full` write v2 evidence.
 
 ```bash
 make run DATASET_GB=0.01 APPROACH=step-07-local-hashset

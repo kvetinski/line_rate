@@ -23,7 +23,7 @@ Tutorial stages 01--03 intentionally demonstrate standard-library parsing
 before the canonical byte parser is introduced. Their library-specific edge
 semantics differ—for example, leading-zero octets are not accepted
 consistently—so their timing artifacts are instructional only and never enter
-v1 evidence. Stage 04 establishes the canonical cross-language parser
+versioned evidence. Stage 04 establishes the canonical cross-language parser
 contract used by the maintained implementations.
 
 ## Pipeline

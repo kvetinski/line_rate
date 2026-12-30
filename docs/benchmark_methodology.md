@@ -38,15 +38,15 @@ For maintained benchmark variants, `make run`:
 2. checks Linux, tools, disk, and available memory;
 3. runs correctness tests unless explicitly skipped;
 4. generates a deterministic dataset or verifies reusable generator metadata;
-5. runs the independent validator and captures the actual expected count;
-6. builds portable release binaries and records their flags and hashes;
+5. builds release binaries and records their flags and hashes;
+6. runs the independent validator and captures the actual expected count;
 7. captures Git, toolchain, machine, storage, affinity, and limit probes;
 8. creates one warm-up and five measured executions per configuration by
    default;
 9. balances and records execution order;
 10. checks every result against validator count and dataset byte size;
 11. retains every raw row, including failures and warm-ups;
-12. writes robust summaries, a chart, limitations, and checksums;
+12. writes robust summaries, charts, limitations, and checksums;
 13. atomically exposes a completed versioned evidence directory.
 
 Any required failed, skipped, or incorrect row makes the run incomplete.
@@ -99,9 +99,9 @@ Local experiments can override counts:
 make run DATASET_GB=0.01 APPROACH=step-07-local-hashset WARMUP_RUNS=2 RUN_REPS=7
 ```
 
-Reducing repetitions is allowed for exploration. It does not lower the
-publication minimum unless the run configuration explicitly changes that
-minimum, and the retained sample count remains visible.
+Exploratory runs may use fewer repetitions. The publication minimum is
+five. A higher configured minimum raises that floor. Featured comparisons
+use ten measurements to cover all order positions in the ten-configuration sweep.
 
 ## Statistics
 
@@ -109,7 +109,7 @@ Each configuration is grouped by cache mode, language, variant, and workers.
 LineRate reports:
 
 - sample count `n`;
-- median duration and throughput;
+- median duration, throughput, peak RSS and process CPU utilization;
 - median absolute deviation (MAD);
 - interquartile range (IQR).
 
@@ -139,7 +139,7 @@ external load, or frequency changes, so those remain limitations.
 ## Cache Semantics
 
 The Make interface accepts legacy `BENCH_MODE=warm` as a compatibility alias,
-but defaults to and records the precise mode `preloaded`. The v1 schema itself
+but defaults to and records the precise mode `preloaded`. The v2 schema itself
 accepts only `preloaded` or `cold_dropped`.
 
 ### Preloaded
@@ -211,7 +211,7 @@ feature controls and standard-library implementations.
 
 ## Environment Provenance
 
-The v1 manifest records or explicitly marks unavailable:
+The v2 manifest records or explicitly marks unavailable:
 
 - commit SHA, dirty state, and changed paths;
 - Go, Rust, Cargo, Python, Bash, and C compiler versions;
@@ -249,6 +249,31 @@ Phase times do not necessarily sum to overall duration because some variant
 setup occurs outside the phase timers. See [Design And Measurement
 Boundaries](design.md#measurement-boundaries).
 
+### CPU and memory
+
+The Python runner executes one child at a time. It samples
+`resource.getrusage(resource.RUSAGE_CHILDREN)` around each benchmark
+subprocess and measures the same launch-to-exit interval with
+`time.monotonic_ns()`. It converts the changes in user and system CPU
+seconds to integer nanoseconds. The deltas include all worker threads.
+Validation, building, cache preparation and unrelated commands are outside
+this interval. Concurrent children would invalidate this accounting.
+
+For each execution, compute
+`100 × (cpu_user_ns + cpu_system_ns) / process_wall_ns`.
+A value of 350% means 3.5 logical CPUs busy on average. Startup and teardown
+are included. The algorithm timer used for GiB/s is shorter and excludes
+both. CPU utilization here describes the benchmark process alone.
+
+Both binaries sample Linux `VmHWM` from `/proc/self/status` after the timed
+work. Divide `peak_rss_kib` by 1,024 to obtain MiB. This high-water mark
+includes resident mapped input, runtime and data structures. It cannot
+isolate the memory used by the sets. Report the median of per-run peaks.
+
+The scaling chart uses ordered worker counts with equally spaced ticks.
+Whiskers span the observed first and third quartiles. An expanded RSS axis
+is labelled when its baseline is above zero.
+
 ## Memory Safety Gate
 
 An exact IPv4 bitmap is 512 MiB. Local bitmap peak memory is approximately:
@@ -274,6 +299,7 @@ measurements.csv
 summary.json
 summary.md
 throughput.svg
+scaling.svg
 checksums.sha256
 ```
 

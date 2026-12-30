@@ -113,7 +113,7 @@ not repair missing historical provenance or increase sample size.
 
 ## New Evidence
 
-New benchmark runs use the versioned v1 evidence format and are ignored under
+New benchmark runs use the versioned v2 evidence format and are ignored under
 `results/runs/`:
 
 ```bash

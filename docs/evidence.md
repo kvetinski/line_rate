@@ -49,10 +49,10 @@ There are currently no verified published runs checked into this repository.
 
 ## Versioned Run Layout
 
-Schema v1 is identified as:
+New runs use the following schema.
 
 ```text
-linerate.benchmark_evidence/v1
+linerate.benchmark_evidence/v2
 ```
 
 A completed run is a self-contained evidence and executable-provenance bundle:
@@ -70,6 +70,7 @@ results/runs/RUN_ID/
 ├── summary.json
 ├── summary.md
 ├── throughput.svg
+├── scaling.svg
 └── checksums.sha256
 ```
 
@@ -110,17 +111,17 @@ invent machine or dataset details.
 ## Raw Measurement Schema
 
 `measurements.csv` retains warm-up, successful, failed, skipped, and
-correctness-failed observations. Its v1 columns are:
+correctness-failed observations. The v2 CSV contains the following columns.
 
 ```text
 timestamp_utc
 phase
-repetition
 execution_index
 cache_mode
 language
 variant
 workers
+repetition
 status
 exit_code
 file_bytes
@@ -134,11 +135,19 @@ throughput_gib_s
 peak_rss_kib
 minor_page_faults
 major_page_faults
+process_wall_ns
+cpu_user_ns
+cpu_system_ns
 error
 ```
 
 Durations use integer nanoseconds. Throughput is named `throughput_gib_s`
 because the divisor is `1024^3`, not `10^9`.
+
+Successful v2 rows require positive peak RSS and process elapsed time,
+nonnegative CPU times with a positive sum, and process elapsed time at
+least as long as the algorithm timer. See the [measurement boundaries](benchmark_methodology.md#measurement-boundary)
+for the exact conversions and how to interpret mapped memory.
 
 Only rows satisfying all of these conditions enter performance summaries:
 
@@ -159,7 +168,7 @@ reports:
 
 - measured sample count `n`;
 - median duration;
-- median throughput;
+- median throughput, process CPU percentage and peak RSS in MiB;
 - median absolute deviation (MAD);
 - interquartile range (IQR).
 
@@ -176,13 +185,13 @@ not emphasized at that sample size. Quartiles use linear interpolation at
 positions `(n - 1) * 0.25` and `(n - 1) * 0.75`, making regeneration
 independent of a statistics package's default quantile convention.
 
-The chart and both summaries are derived from the raw CSV. Publication
+Both SVGs and both summaries are derived from the raw CSV. Publication
 regenerates them and rejects disagreement.
 
 ## Execution Order
 
 A fixed language-first or variant-first loop can confound results with thermal
-state, background activity, and cache history. The v1 runner:
+state, background activity, and cache history. The v2 runner uses the following sequence.
 
 1. creates the configuration set;
 2. applies a recorded seeded shuffle;
@@ -292,9 +301,37 @@ sets `classification=verified_published` and a UTC publication timestamp,
 regenerates derived artifacts and checksums, revalidates the copy, and only
 then exposes it through an atomic rename.
 
-Future README headline claims must link directly to a verified published run
+README headline claims must link directly to a verified published run
 and state its dataset shape, cache semantics, build profile, median,
 variability, sample count, and relevant limitations.
+
+## Featured comparisons
+
+The featured comparison adds a narrower check to the general evidence
+policy. It requires a v2 portable, preloaded local-hashset sweep for both
+languages, workers 1, 2, 4, 8 and 16, one warm-up, ten measured rounds and
+order seed 42. Each configuration must occupy every measured order position
+once. The uniform seed-42 input has a 1 GiB target and either 1,100 or
+1,000,000 unique addresses. Finishing the final record can add up to 15 bytes.
+
+On the measurement host, run the stricter check before promotion.
+
+```bash
+make check-publishable-run RUN=results/runs/RUN_ID FEATURED=1
+make publish-run RUN=results/runs/RUN_ID
+```
+
+From a fresh clone, the published bundle can be checked offline.
+
+```bash
+make check-featured-run RUN=results/published/RUN_ID
+make check-published
+```
+
+The offline check requires a published classification, verifies bundled
+binaries and provenance, and regenerates summaries and charts for comparison.
+Only the live gate rehashes the external dataset. CI checks the published
+directories and the run IDs listed in `FEATURED_RUNS` in the Makefile.
 
 ## Failure And Interruption Safety
 
@@ -313,7 +350,9 @@ the publication gate rejects every non-complete state.
 
 ## Backward Compatibility
 
-The historical reader still understands legacy columns such as
+Existing v1 bundles retain their original columns, summaries, throughput
+chart and validation rules. They lack the CPU observations needed for a
+featured comparison. The historical reader still understands legacy columns such as
 `duration_ms` and `throughput_gb_s`. The latter is interpreted as GiB/s because
 that is what the old calculation represented.
 
