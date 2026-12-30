@@ -1,0 +1,3 @@
+# Verification hashes exact bytes, including CSV record terminators.
+results/published/** -text
+results/published/**/measurements.csv whitespace=cr-at-eol
