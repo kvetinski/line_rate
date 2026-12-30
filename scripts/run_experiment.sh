@@ -465,7 +465,6 @@ if (( bench_exit != 0 )); then
   cat "$bench_log"
   exit "$bench_exit"
 fi
-run_dir="$(awk '!/[.](csv|json)$/ && index($0, "results/runs/") { print; exit }' "$bench_paths")"
 result_csv="$(awk '/measurements[.]csv$/ { print; exit }' "$bench_paths")"
 metadata_file="$(awk '/manifest[.]json$/ { print; exit }' "$bench_paths")"
 [[ -n "$result_csv" && -f "$result_csv" ]] || {
@@ -474,6 +473,7 @@ metadata_file="$(awk '/manifest[.]json$/ { print; exit }' "$bench_paths")"
   cat "$bench_log"
   exit 1
 }
+run_dir="${result_csv%/*}"
 print_row "benchmark" "ok" "${result_csv#"$repo_root"/}"
 if [[ -n "${metadata_file:-}" ]]; then
   print_row "manifest" "ok" "${metadata_file#"$repo_root"/}"

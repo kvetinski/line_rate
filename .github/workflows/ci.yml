@@ -52,7 +52,7 @@ jobs:
         run: make python-check check-evidence docs-check
 
       - name: Cross-language correctness smoke
-        run: make test-cross-language
+        run: make test-cross-language test-runner
 
   generated-artifacts:
     name: Deterministic tracked artifacts
@@ -69,4 +69,4 @@ jobs:
           python-version: "3.8"
 
       - name: Regenerate summaries and charts
-        run: make reproduce-results
+        run: make reproduce-results check-published

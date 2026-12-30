@@ -80,7 +80,7 @@ import hashlib
 import os
 import subprocess
 import sys
-from datetime import datetime
+from datetime import datetime, timezone
 
 (
     path,
@@ -165,7 +165,7 @@ git_status = command(
 
 value = {
     "status": "complete",
-    "built_at_utc": datetime.utcnow().isoformat(timespec="microseconds") + "Z",
+    "built_at_utc": datetime.now(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z"),
     "profile": profile,
     "commands": [
         "RUSTFLAGS={} cargo build --release --locked --verbose".format(rust_flags),

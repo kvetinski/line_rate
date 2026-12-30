@@ -27,7 +27,7 @@ export GOCACHE
 
 .PHONY: help run tutorial smoke ci format gofmt-check rustfmt-check lint go-vet \
 	rust-clippy shellcheck python-lint python-check docs-check race test-cross-language \
-	check-evidence publish-run validate-run check-featured-run check-publishable-run check-machine verify \
+	test-runner check-published check-evidence publish-run validate-run check-featured-run check-publishable-run check-machine verify \
 	reproduce-results reproduce-charts build build-rust build-go test \
 	test-benchmark test-tools test-go-steps test-rust-steps test-step-builds \
 	test-steps drop-cache results charts clean
@@ -39,6 +39,8 @@ help:
 	@echo "  make run           Run a maintained variant into versioned evidence"
 	@echo "  make tutorial      Demonstrate STEP without writing benchmark evidence"
 	@echo "  make publish-run RUN=...  Validate and promote a complete evidence run"
+	@echo "  make test-runner   Exercise the public runner and validate a tiny run"
+	@echo "  make check-published  Validate tracked evidence and featured comparisons offline"
 	@echo "  make validate-run RUN=... Validate internal evidence integrity"
 	@echo "  make check-publishable-run RUN=... Apply the strict publication gate"
 	@echo "  make check-featured-run RUN=... Verify a published comparison offline"
@@ -62,7 +64,7 @@ tutorial:
 smoke:
 	@BUILD_PROFILE=portable ./scripts/cross_language_smoke.py
 
-ci: format lint test race python-check test-cross-language check-evidence docs-check reproduce-results
+ci: format lint test race python-check test-cross-language test-runner check-evidence docs-check reproduce-results check-published
 
 format: gofmt-check rustfmt-check
 
@@ -119,6 +121,27 @@ race:
 
 test-cross-language:
 	@BUILD_PROFILE=portable ./scripts/cross_language_smoke.py
+
+test-runner:
+	@set -e; tmp="$$(mktemp -d)"; \
+	trap 'rm -rf "$$tmp"' EXIT; \
+	root="$$tmp/results/runs"; \
+	$(MAKE) --no-print-directory run RUN_OUTPUT_ROOT="$$root" RUN_ID=smoke \
+		DATASET_GB=0.000001 APPROACH=step-08-worker-scaling WORKERS="1 2" \
+		LANGUAGES="go rust" RUN_REPS=1 SKIP_TESTS=1; \
+	$(MAKE) --no-print-directory validate-run RUN="$$root/smoke"
+
+# List the run IDs linked as portfolio comparisons here when promoting them.
+FEATURED_RUNS :=
+
+check-published:
+	@set -e; for run in results/published/*; do \
+		[ -d "$$run" ] || continue; \
+		$(MAKE) --no-print-directory validate-run RUN="$$run"; \
+	done; \
+	for id in $(FEATURED_RUNS); do \
+		$(MAKE) --no-print-directory check-featured-run RUN="results/published/$$id"; \
+	done
 
 check-evidence:
 	@python3 -m unittest discover -s scripts/tests -p 'test_benchmark_evidence.py'
