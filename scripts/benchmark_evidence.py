@@ -28,6 +28,8 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 from xml.sax.saxutils import escape as xml_escape
 
+from scaling_chart import render_scaling_svg
+
 
 V1_SCHEMA_ID = "linerate.benchmark_evidence/v1"
 SCHEMA_ID = "linerate.benchmark_evidence/v2"
@@ -39,6 +41,7 @@ MEASUREMENTS_NAME = "measurements.csv"
 SUMMARY_JSON_NAME = "summary.json"
 SUMMARY_MARKDOWN_NAME = "summary.md"
 CHART_NAME = "throughput.svg"
+SCALING_NAME = "scaling.svg"
 CHECKSUMS_NAME = "checksums.sha256"
 
 CANONICAL_ARTIFACTS = {
@@ -48,6 +51,13 @@ CANONICAL_ARTIFACTS = {
     "chart": CHART_NAME,
     "checksums": CHECKSUMS_NAME,
 }
+
+V2_ARTIFACTS = dict(CANONICAL_ARTIFACTS, scaling=SCALING_NAME)
+
+
+def _artifacts(manifest):
+    return V2_ARTIFACTS if _manifest_schema(manifest) == SCHEMA_ID else CANONICAL_ARTIFACTS
+
 
 V1_COLUMNS = (
     "timestamp_utc",
@@ -648,7 +658,7 @@ def build_summary_document(
             eligible += 1
 
     summaries = summarize_observations(rows)
-    return {
+    document = {
         "schema": _manifest_schema(manifest),
         "run_id": manifest.get("run_id", ""),
         "classification": manifest.get("classification", "local_exploratory"),
@@ -674,6 +684,13 @@ def build_summary_document(
         "groups": [summary.as_dict() for summary in summaries],
         "limitations": copy.deepcopy(manifest.get("limitations", [])),
     }
+    if _manifest_schema(manifest) == SCHEMA_ID:
+        dataset = manifest["dataset"]
+        document["dataset"] = {
+            "size_bytes": dataset["size_bytes"],
+            "expected_unique": dataset["expected_unique"],
+        }
+    return document
 
 
 def render_summary_markdown(document: Mapping[str, Any]) -> str:
@@ -685,7 +702,8 @@ def render_summary_markdown(document: Mapping[str, Any]) -> str:
         "- Classification: `{}`".format(
             document.get("classification") or "unknown"
         ),
-        "- Primary statistic: median; variability: MAD and IQR.",
+        ("- Median with MAD and IQR." if document.get("schema") == SCHEMA_ID else
+         "- Primary statistic: median; variability: MAD and IQR."),
         "- Warm-ups, failed rows, and correctness mismatches are excluded.",
         "",
     ]
@@ -988,18 +1006,24 @@ def load_manifest(run_dir: Any) -> Dict[str, Any]:
     return value
 
 
+def _derived_files(document: Mapping[str, Any]) -> Dict[str, bytes]:
+    files = {
+        SUMMARY_JSON_NAME: _canonical_json_bytes(document),
+        SUMMARY_MARKDOWN_NAME: render_summary_markdown(document).encode("utf-8"),
+        CHART_NAME: render_throughput_svg(document).encode("utf-8"),
+    }
+    if document["schema"] == SCHEMA_ID:
+        files[SCALING_NAME] = render_scaling_svg(document).encode("utf-8")
+    return files
+
+
 def write_summary_files(run_dir: Any) -> Dict[str, Any]:
     run_path = Path(run_dir)
     manifest = load_manifest(run_path)
     rows = read_measurements(run_path / MEASUREMENTS_NAME)
     document = build_summary_document(manifest, rows)
-    _atomic_write_bytes(
-        run_path / SUMMARY_JSON_NAME, _canonical_json_bytes(document)
-    )
-    _atomic_write_text(
-        run_path / SUMMARY_MARKDOWN_NAME, render_summary_markdown(document)
-    )
-    _atomic_write_text(run_path / CHART_NAME, render_throughput_svg(document))
+    for name, data in _derived_files(document).items():
+        _atomic_write_bytes(run_path / name, data)
     return document
 
 
@@ -1261,7 +1285,7 @@ def finalize_run(run_dir: Any) -> Dict[str, Any]:
     finalizing["status"] = "finalizing"
     finalizing.pop("completed_at_utc", None)
     finalizing.pop("finalization_errors", None)
-    finalizing["artifacts"] = copy.deepcopy(CANONICAL_ARTIFACTS)
+    finalizing["artifacts"] = dict(_artifacts(manifest))
     _atomic_write_bytes(
         run_path / MANIFEST_NAME, _canonical_json_bytes(finalizing)
     )
@@ -1273,15 +1297,8 @@ def finalize_run(run_dir: Any) -> Dict[str, Any]:
 
     try:
         document = build_summary_document(final_manifest, rows)
-        _atomic_write_bytes(
-            run_path / SUMMARY_JSON_NAME, _canonical_json_bytes(document)
-        )
-        _atomic_write_text(
-            run_path / SUMMARY_MARKDOWN_NAME, render_summary_markdown(document)
-        )
-        _atomic_write_text(
-            run_path / CHART_NAME, render_throughput_svg(document)
-        )
+        for name, data in _derived_files(document).items():
+            _atomic_write_bytes(run_path / name, data)
         write_checksums(
             run_path, overrides={MANIFEST_NAME: final_manifest_bytes}
         )
@@ -1308,7 +1325,7 @@ def _mark_finalization_failed(
     failed["status"] = "failed"
     failed.pop("completed_at_utc", None)
     failed["finalization_errors"] = list(errors)
-    failed["artifacts"] = copy.deepcopy(CANONICAL_ARTIFACTS)
+    failed["artifacts"] = dict(_artifacts(manifest))
     _atomic_write_bytes(run_path / MANIFEST_NAME, _canonical_json_bytes(failed))
 
 
@@ -1429,7 +1446,7 @@ def _manifest_errors(
                     "manifest timestamps must satisfy started <= measurements_completed <= completed"
                 )
     artifacts = manifest.get("artifacts")
-    if artifacts != CANONICAL_ARTIFACTS:
+    if artifacts != _artifacts(manifest):
         errors.append("manifest artifacts must name the canonical evidence files")
 
     dataset = manifest.get("dataset")
@@ -2232,14 +2249,15 @@ def _derived_artifact_errors(
     if not rows:
         return []
     errors = []
+    dataset = manifest.get("dataset")
+    if not isinstance(dataset, Mapping) or not all(
+        _is_nonnegative_int(dataset.get(key)) for key in ("size_bytes", "expected_unique")
+    ):
+        return ["cannot regenerate artifacts for an invalid dataset"]
     expected_document = build_summary_document(manifest, rows)
-    expected_files = {
-        SUMMARY_JSON_NAME: _canonical_json_bytes(expected_document),
-        SUMMARY_MARKDOWN_NAME: render_summary_markdown(expected_document).encode(
-            "utf-8"
-        ),
-        CHART_NAME: render_throughput_svg(expected_document).encode("utf-8"),
-    }
+    if any(row.source_schema != _manifest_schema(manifest) for row in rows):
+        return ["cannot regenerate artifacts for mismatched evidence schemas"]
+    expected_files = _derived_files(expected_document)
     for name, expected in expected_files.items():
         path = run_path / name
         if not path.is_file():

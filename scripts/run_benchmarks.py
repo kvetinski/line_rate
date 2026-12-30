@@ -27,7 +27,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
-from benchmark_evidence import SCHEMA_ID as SCHEMA_VERSION, V2_COLUMNS as MEASUREMENT_COLUMNS
+from benchmark_evidence import (
+    SCHEMA_ID as SCHEMA_VERSION,
+    V2_ARTIFACTS,
+    V2_COLUMNS as MEASUREMENT_COLUMNS,
+)
 
 BITMAP_BYTES = 512 * 1024 * 1024
 SUPPORTED_LANGUAGES = ("go", "rust")
@@ -1261,13 +1265,7 @@ def run(args: argparse.Namespace) -> Path:
             "allow_unsafe_memory": args.allow_unsafe_memory,
         },
         "limitations": limitations(args, available_memory, build),
-        "artifacts": {
-            "measurements": "measurements.csv",
-            "summary_json": "summary.json",
-            "summary_markdown": "summary.md",
-            "chart": "throughput.svg",
-            "checksums": "checksums.sha256",
-        },
+        "artifacts": V2_ARTIFACTS,
     }
     atomic_write_json(staging / "manifest.json", manifest)
 

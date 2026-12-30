@@ -7,6 +7,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest import mock
 
@@ -503,6 +504,19 @@ class EvidenceTestCase(unittest.TestCase):
         self.assertIn("unbalanced", str(evidence_module._featured_errors(manifest)))
         configs.pop()
         self.assertIn("matched", str(evidence_module._featured_errors(manifest)))
+
+    def test_scaling_svg_is_derived_and_checked(self):
+        run_dir, _ = self.make_v2_run()
+        manifest = finalize_run(run_dir)
+        path = run_dir / manifest["artifacts"]["scaling"]
+        self.assertEqual(path.name, "scaling.svg")
+        labels = " ".join(ET.parse(path).getroot().itertext())
+        for text in ("n=5", "Q1–Q3", "Process CPU 150.0 %", "Peak RSS 1.00 MiB"):
+            self.assertIn(text, labels)
+        self.assertIn(path.name, (run_dir / CHECKSUMS_NAME).read_text())
+        path.write_text("<svg/>")
+        write_checksums(run_dir)
+        self.assertIn("scaling.svg does not deterministically match", str(validate_run(run_dir)))
 
     def test_resource_provenance_is_required_for_v2(self):
         run_dir, rows = self.make_v2_run()
