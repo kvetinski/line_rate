@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1050" height="600" viewBox="0 0 1050 600" role="img" aria-labelledby="title desc">
+<title id="title">LineRate measured throughput</title>
+<desc id="desc">Median GiB per second with interquartile range whiskers; only measured successful correctness-checked observations are included.</desc>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="82.0" y="38.0" font-size="24" font-weight="700" text-anchor="start" fill="#1f2937" font-family="Inter,ui-sans-serif,system-ui,sans-serif">Measured Throughput</text>
+<text x="82.0" y="64.0" font-size="13" font-weight="400" text-anchor="start" fill="#64748b" font-family="Inter,ui-sans-serif,system-ui,sans-serif">Median GiB/s with IQR whiskers; n is the measured sample count.</text>
+<line x1="82.0" y1="415.0" x2="1014.0" y2="415.0" stroke="#d9dee7" stroke-width="1"/>
+<text x="70.0" y="419.0" font-size="12" font-weight="400" text-anchor="end" fill="#64748b" font-family="Inter,ui-sans-serif,system-ui,sans-serif">0.00</text>
+<line x1="82.0" y1="335.2" x2="1014.0" y2="335.2" stroke="#d9dee7" stroke-width="1"/>
+<text x="70.0" y="339.2" font-size="12" font-weight="400" text-anchor="end" fill="#64748b" font-family="Inter,ui-sans-serif,system-ui,sans-serif">1.26</text>
+<line x1="82.0" y1="255.5" x2="1014.0" y2="255.5" stroke="#d9dee7" stroke-width="1"/>
+<text x="70.0" y="259.5" font-size="12" font-weight="400" text-anchor="end" fill="#64748b" font-family="Inter,ui-sans-serif,system-ui,sans-serif">2.52</text>
+<line x1="82.0" y1="175.8" x2="1014.0" y2="175.8" stroke="#d9dee7" stroke-width="1"/>
+<text x="70.0" y="179.8" font-size="12" font-weight="400" text-anchor="end" fill="#64748b" font-family="Inter,ui-sans-serif,system-ui,sans-serif">3.78</text>
+<line x1="82.0" y1="96.0" x2="1014.0" y2="96.0" stroke="#d9dee7" stroke-width="1"/>
+<text x="70.0" y="100.0" font-size="12" font-weight="400" text-anchor="end" fill="#64748b" font-family="Inter,ui-sans-serif,system-ui,sans-serif">5.04</text>
+<line x1="82" y1="96" x2="82" y2="415" stroke="#94a3b8" stroke-width="1.2"/>
+<line x1="82" y1="415" x2="1014" y2="415" stroke="#94a3b8" stroke-width="1.2"/>
+<rect x="103.6" y="396.5" width="50.0" height="18.5" rx="4" fill="#d95f02"/>
+<line x1="128.6" y1="396.4" x2="128.6" y2="396.7" stroke="#111827" stroke-width="2"/>
+<line x1="120.6" y1="396.4" x2="136.6" y2="396.4" stroke="#111827" stroke-width="2"/>
+<line x1="120.6" y1="396.7" x2="136.6" y2="396.7" stroke="#111827" stroke-width="2"/>
+<text x="128.6" y="388.4" font-size="10" font-weight="700" text-anchor="middle" fill="#1f2937" font-family="Inter,ui-sans-serif,system-ui,sans-serif">0.292</text>
+<text x="128.6" y="435.0" font-size="11" font-weight="400" text-anchor="middle" fill="#64748b" font-family="Inter,ui-sans-serif,system-ui,sans-serif">n=10</text>
+<text x="131.6" y="461.0" font-size="11" text-anchor="end" fill="#1f2937" transform="rotate(-45 131.6 461.0)">go / local-hashset / 1w</text>
+<rect x="196.8" y="378.0" width="50.0" height="37.0" rx="4" fill="#d95f02"/>
+<line x1="221.8" y1="377.7" x2="221.8" y2="378.5" stroke="#111827" stroke-width="2"/>
+<line x1="213.8" y1="377.7" x2="229.8" y2="377.7" stroke="#111827" stroke-width="2"/>
+<line x1="213.8" y1="378.5" x2="229.8" y2="378.5" stroke="#111827" stroke-width="2"/>
+<text x="221.8" y="369.7" font-size="10" font-weight="700" text-anchor="middle" fill="#1f2937" font-family="Inter,ui-sans-serif,system-ui,sans-serif">0.585</text>
+<text x="221.8" y="435.0" font-size="11" font-weight="400" text-anchor="middle" fill="#64748b" font-family="Inter,ui-sans-serif,system-ui,sans-serif">n=10</text>
+<text x="224.8" y="461.0" font-size="11" text-anchor="end" fill="#1f2937" transform="rotate(-45 224.8 461.0)">go / local-hashset / 2w</text>
+<rect x="290.0" y="343.4" width="50.0" height="71.6" rx="4" fill="#d95f02"/>
+<line x1="315.0" y1="343.0" x2="315.0" y2="345.1" stroke="#111827" stroke-width="2"/>
+<line x1="307.0" y1="343.0" x2="323.0" y2="343.0" stroke="#111827" stroke-width="2"/>
+<line x1="307.0" y1="345.1" x2="323.0" y2="345.1" stroke="#111827" stroke-width="2"/>
+<text x="315.0" y="335.0" font-size="10" font-weight="700" text-anchor="middle" fill="#1f2937" font-family="Inter,ui-sans-serif,system-ui,sans-serif">1.132</text>
+<text x="315.0" y="435.0" font-size="11" font-weight="400" text-anchor="middle" fill="#64748b" font-family="Inter,ui-sans-serif,system-ui,sans-serif">n=10</text>
+<text x="318.0" y="461.0" font-size="11" text-anchor="end" fill="#1f2937" transform="rotate(-45 318.0 461.0)">go / local-hashset / 4w</text>
+<rect x="383.2" y="290.2" width="50.0" height="124.8" rx="4" fill="#d95f02"/>
+<line x1="408.2" y1="288.7" x2="408.2" y2="294.0" stroke="#111827" stroke-width="2"/>
+<line x1="400.2" y1="288.7" x2="416.2" y2="288.7" stroke="#111827" stroke-width="2"/>
+<line x1="400.2" y1="294.0" x2="416.2" y2="294.0" stroke="#111827" stroke-width="2"/>
+<text x="408.2" y="280.7" font-size="10" font-weight="700" text-anchor="middle" fill="#1f2937" font-family="Inter,ui-sans-serif,system-ui,sans-serif">1.974</text>
+<text x="408.2" y="435.0" font-size="11" font-weight="400" text-anchor="middle" fill="#64748b" font-family="Inter,ui-sans-serif,system-ui,sans-serif">n=10</text>
+<text x="411.2" y="461.0" font-size="11" text-anchor="end" fill="#1f2937" transform="rotate(-45 411.2 461.0)">go / local-hashset / 8w</text>
+<rect x="476.4" y="273.4" width="50.0" height="141.6" rx="4" fill="#d95f02"/>
+<line x1="501.4" y1="266.6" x2="501.4" y2="283.4" stroke="#111827" stroke-width="2"/>
+<line x1="493.4" y1="266.6" x2="509.4" y2="266.6" stroke="#111827" stroke-width="2"/>
+<line x1="493.4" y1="283.4" x2="509.4" y2="283.4" stroke="#111827" stroke-width="2"/>
+<text x="501.4" y="258.6" font-size="10" font-weight="700" text-anchor="middle" fill="#1f2937" font-family="Inter,ui-sans-serif,system-ui,sans-serif">2.239</text>
+<text x="501.4" y="435.0" font-size="11" font-weight="400" text-anchor="middle" fill="#64748b" font-family="Inter,ui-sans-serif,system-ui,sans-serif">n=10</text>
+<text x="504.4" y="461.0" font-size="11" text-anchor="end" fill="#1f2937" transform="rotate(-45 504.4 461.0)">go / local-hashset / 16w</text>
+<rect x="569.6" y="378.1" width="50.0" height="36.9" rx="4" fill="#1f77b4"/>
+<line x1="594.6" y1="377.9" x2="594.6" y2="378.4" stroke="#111827" stroke-width="2"/>
+<line x1="586.6" y1="377.9" x2="602.6" y2="377.9" stroke="#111827" stroke-width="2"/>
+<line x1="586.6" y1="378.4" x2="602.6" y2="378.4" stroke="#111827" stroke-width="2"/>
+<text x="594.6" y="369.9" font-size="10" font-weight="700" text-anchor="middle" fill="#1f2937" font-family="Inter,ui-sans-serif,system-ui,sans-serif">0.584</text>
+<text x="594.6" y="435.0" font-size="11" font-weight="400" text-anchor="middle" fill="#64748b" font-family="Inter,ui-sans-serif,system-ui,sans-serif">n=10</text>
+<text x="597.6" y="461.0" font-size="11" text-anchor="end" fill="#1f2937" transform="rotate(-45 597.6 461.0)">rust / local-hashset / 1w</text>
+<rect x="662.8" y="342.8" width="50.0" height="72.2" rx="4" fill="#1f77b4"/>
+<line x1="687.8" y1="342.1" x2="687.8" y2="343.4" stroke="#111827" stroke-width="2"/>
+<line x1="679.8" y1="342.1" x2="695.8" y2="342.1" stroke="#111827" stroke-width="2"/>
+<line x1="679.8" y1="343.4" x2="695.8" y2="343.4" stroke="#111827" stroke-width="2"/>
+<text x="687.8" y="334.1" font-size="10" font-weight="700" text-anchor="middle" fill="#1f2937" font-family="Inter,ui-sans-serif,system-ui,sans-serif">1.142</text>
+<text x="687.8" y="435.0" font-size="11" font-weight="400" text-anchor="middle" fill="#64748b" font-family="Inter,ui-sans-serif,system-ui,sans-serif">n=10</text>
+<text x="690.8" y="461.0" font-size="11" text-anchor="end" fill="#1f2937" transform="rotate(-45 690.8 461.0)">rust / local-hashset / 2w</text>
+<rect x="756.0" y="275.2" width="50.0" height="139.8" rx="4" fill="#1f77b4"/>
+<line x1="781.0" y1="274.8" x2="781.0" y2="276.9" stroke="#111827" stroke-width="2"/>
+<line x1="773.0" y1="274.8" x2="789.0" y2="274.8" stroke="#111827" stroke-width="2"/>
+<line x1="773.0" y1="276.9" x2="789.0" y2="276.9" stroke="#111827" stroke-width="2"/>
+<text x="781.0" y="266.8" font-size="10" font-weight="700" text-anchor="middle" fill="#1f2937" font-family="Inter,ui-sans-serif,system-ui,sans-serif">2.211</text>
+<text x="781.0" y="435.0" font-size="11" font-weight="400" text-anchor="middle" fill="#64748b" font-family="Inter,ui-sans-serif,system-ui,sans-serif">n=10</text>
+<text x="784.0" y="461.0" font-size="11" text-anchor="end" fill="#1f2937" transform="rotate(-45 784.0 461.0)">rust / local-hashset / 4w</text>
+<rect x="849.2" y="155.2" width="50.0" height="259.8" rx="4" fill="#1f77b4"/>
+<line x1="874.2" y1="149.7" x2="874.2" y2="162.8" stroke="#111827" stroke-width="2"/>
+<line x1="866.2" y1="149.7" x2="882.2" y2="149.7" stroke="#111827" stroke-width="2"/>
+<line x1="866.2" y1="162.8" x2="882.2" y2="162.8" stroke="#111827" stroke-width="2"/>
+<text x="874.2" y="141.7" font-size="10" font-weight="700" text-anchor="middle" fill="#1f2937" font-family="Inter,ui-sans-serif,system-ui,sans-serif">4.108</text>
+<text x="874.2" y="435.0" font-size="11" font-weight="400" text-anchor="middle" fill="#64748b" font-family="Inter,ui-sans-serif,system-ui,sans-serif">n=10</text>
+<text x="877.2" y="461.0" font-size="11" text-anchor="end" fill="#1f2937" transform="rotate(-45 877.2 461.0)">rust / local-hashset / 8w</text>
+<rect x="942.4" y="152.6" width="50.0" height="262.4" rx="4" fill="#1f77b4"/>
+<line x1="967.4" y1="130.2" x2="967.4" y2="168.2" stroke="#111827" stroke-width="2"/>
+<line x1="959.4" y1="130.2" x2="975.4" y2="130.2" stroke="#111827" stroke-width="2"/>
+<line x1="959.4" y1="168.2" x2="975.4" y2="168.2" stroke="#111827" stroke-width="2"/>
+<text x="967.4" y="122.2" font-size="10" font-weight="700" text-anchor="middle" fill="#1f2937" font-family="Inter,ui-sans-serif,system-ui,sans-serif">4.149</text>
+<text x="967.4" y="435.0" font-size="11" font-weight="400" text-anchor="middle" fill="#64748b" font-family="Inter,ui-sans-serif,system-ui,sans-serif">n=10</text>
+<text x="970.4" y="461.0" font-size="11" text-anchor="end" fill="#1f2937" transform="rotate(-45 970.4 461.0)">rust / local-hashset / 16w</text>
+<text x="20" y="255.5" font-size="13" text-anchor="middle" fill="#64748b" transform="rotate(-90 20 255.5)">Throughput, GiB/s</text>
+</svg>

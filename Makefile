@@ -131,8 +131,8 @@ test-runner:
 		LANGUAGES="go rust" RUN_REPS=1 SKIP_TESTS=1; \
 	$(MAKE) --no-print-directory validate-run RUN="$$root/smoke"
 
-# List the run IDs linked as portfolio comparisons here when promoting them.
-FEATURED_RUNS :=
+# Validate every comparison linked in the README, including missing directories.
+FEATURED_RUNS := scaling-20261230T060212Z-9714292-1100u
 
 check-published:
 	@set -e; for run in results/published/*; do \

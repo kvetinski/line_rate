@@ -1,0 +1,207 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="778" viewBox="0 0 960 778" role="img" aria-labelledby="title desc" font-family="DejaVu Sans, sans-serif">
+<title id="title">Worker scaling by language</title>
+<desc id="desc">Median throughput, peak resident memory and process CPU by worker count. Whiskers span Q1 to Q3. One logical CPU equals 100%.</desc>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="32.00" y="40.00" font-size="26" font-weight="700" fill="#152c44" text-anchor="start">Worker scaling</text>
+<text x="32.00" y="69.00" font-size="15" font-weight="400" fill="#425569" text-anchor="start">Medians with Q1–Q3 whiskers   ·   100% CPU = one logical CPU</text>
+<circle cx="760.00" cy="40.00" r="5" fill="#007780"/>
+<text x="774.00" y="46.00" font-size="17" font-weight="700" fill="#007780" text-anchor="start">Go</text>
+<rect x="845.00" y="35.00" width="10" height="10" fill="#bf4819"/>
+<text x="864.00" y="46.00" font-size="17" font-weight="700" fill="#bf4819" text-anchor="start">Rust</text>
+<rect width="960" y="90" height="38" fill="#f0f5f8"/>
+<text x="32.00" y="115.00" font-size="15" font-weight="700" fill="#425569" text-anchor="start">local-hashset   /   preloaded   /   n = 10 per point</text>
+<text x="928.00" y="115.00" font-size="15" font-weight="400" fill="#425569" text-anchor="end">1 GiB   /   1,100 unique IPs</text>
+<text x="32.00" y="160.00" font-size="17" font-weight="700" fill="#152c44" text-anchor="start">Throughput  /  GiB/s</text>
+<path d="M106 312.00H770" stroke="#dce4eb"/>
+<text x="90.00" y="317.00" font-size="15" font-weight="400" fill="#425569" text-anchor="end">0</text>
+<path d="M106 279.00H770" stroke="#dce4eb"/>
+<text x="90.00" y="284.00" font-size="15" font-weight="400" fill="#425569" text-anchor="end">1.25</text>
+<path d="M106 246.00H770" stroke="#dce4eb"/>
+<text x="90.00" y="251.00" font-size="15" font-weight="400" fill="#425569" text-anchor="end">2.5</text>
+<path d="M106 213.00H770" stroke="#dce4eb"/>
+<text x="90.00" y="218.00" font-size="15" font-weight="400" fill="#425569" text-anchor="end">3.75</text>
+<path d="M106 180.00H770" stroke="#dce4eb"/>
+<text x="90.00" y="185.00" font-size="15" font-weight="400" fill="#425569" text-anchor="end">5</text>
+<text x="106.00" y="335.00" font-size="15" font-weight="400" fill="#425569" text-anchor="middle">1</text>
+<text x="272.00" y="335.00" font-size="15" font-weight="400" fill="#425569" text-anchor="middle">2</text>
+<text x="438.00" y="335.00" font-size="15" font-weight="400" fill="#425569" text-anchor="middle">4</text>
+<text x="604.00" y="335.00" font-size="15" font-weight="400" fill="#425569" text-anchor="middle">8</text>
+<text x="770.00" y="335.00" font-size="15" font-weight="400" fill="#425569" text-anchor="middle">16</text>
+<text x="802.00" y="205.00" font-size="15" font-weight="400" fill="#425569" text-anchor="start">At 16 workers</text>
+<polyline points="102.00,304.29 268.00,296.55 434.00,282.12 600.00,259.90 766.00,252.89" stroke="#007780" stroke-width="2.8" fill="none"/>
+<g><title>Go, 1 workers, n=10, Throughput 0.292 GiB/s, Q1–Q3 0.289–0.294</title>
+<path stroke="#007780" stroke-width="1.6" d="M102.00 304.24V304.36M97.00 304.24h10M97.00 304.36h10"/>
+<circle cx="102.00" cy="304.29" r="5" fill="#007780"/>
+</g>
+<g><title>Go, 2 workers, n=10, Throughput 0.585 GiB/s, Q1–Q3 0.577–0.590</title>
+<path stroke="#007780" stroke-width="1.6" d="M268.00 296.42V296.76M263.00 296.42h10M263.00 296.76h10"/>
+<circle cx="268.00" cy="296.55" r="5" fill="#007780"/>
+</g>
+<g><title>Go, 4 workers, n=10, Throughput 1.132 GiB/s, Q1–Q3 1.105–1.138</title>
+<path stroke="#007780" stroke-width="1.6" d="M434.00 281.96V282.84M429.00 281.96h10M429.00 282.84h10"/>
+<circle cx="434.00" cy="282.12" r="5" fill="#007780"/>
+</g>
+<g><title>Go, 8 workers, n=10, Throughput 1.974 GiB/s, Q1–Q3 1.913–1.996</title>
+<path stroke="#007780" stroke-width="1.6" d="M600.00 259.30V261.48M595.00 259.30h10M595.00 261.48h10"/>
+<circle cx="600.00" cy="259.90" r="5" fill="#007780"/>
+</g>
+<g><title>Go, 16 workers, n=10, Throughput 2.239 GiB/s, Q1–Q3 2.081–2.346</title>
+<path stroke="#007780" stroke-width="1.6" d="M766.00 250.07V257.06M761.00 250.07h10M761.00 257.06h10"/>
+<circle cx="766.00" cy="252.89" r="5" fill="#007780"/>
+</g>
+<circle cx="808.00" cy="233.00" r="5" fill="#007780"/>
+<text x="822.00" y="238.00" font-size="19" font-weight="700" fill="#007780" text-anchor="start">2.239</text>
+<polyline points="110.00,296.58 276.00,281.86 442.00,253.64 608.00,203.56 774.00,202.47" stroke="#bf4819" stroke-width="2.8" fill="none"/>
+<g><title>Rust, 1 workers, n=10, Throughput 0.584 GiB/s, Q1–Q3 0.579–0.586</title>
+<path stroke="#bf4819" stroke-width="1.6" d="M110.00 296.53V296.71M105.00 296.53h10M105.00 296.71h10"/>
+<rect x="105.00" y="291.58" width="10" height="10" fill="#bf4819"/>
+</g>
+<g><title>Rust, 2 workers, n=10, Throughput 1.142 GiB/s, Q1–Q3 1.132–1.153</title>
+<path stroke="#bf4819" stroke-width="1.6" d="M276.00 281.57V282.12M271.00 281.57h10M271.00 282.12h10"/>
+<rect x="271.00" y="276.86" width="10" height="10" fill="#bf4819"/>
+</g>
+<g><title>Rust, 4 workers, n=10, Throughput 2.211 GiB/s, Q1–Q3 2.183–2.217</title>
+<path stroke="#bf4819" stroke-width="1.6" d="M442.00 253.47V254.36M437.00 253.47h10M437.00 254.36h10"/>
+<rect x="437.00" y="248.64" width="10" height="10" fill="#bf4819"/>
+</g>
+<g><title>Rust, 8 workers, n=10, Throughput 4.108 GiB/s, Q1–Q3 3.987–4.194</title>
+<path stroke="#bf4819" stroke-width="1.6" d="M608.00 201.27V206.73M603.00 201.27h10M603.00 206.73h10"/>
+<rect x="603.00" y="198.56" width="10" height="10" fill="#bf4819"/>
+</g>
+<g><title>Rust, 16 workers, n=10, Throughput 4.149 GiB/s, Q1–Q3 3.902–4.503</title>
+<path stroke="#bf4819" stroke-width="1.6" d="M774.00 193.11V208.98M769.00 193.11h10M769.00 208.98h10"/>
+<rect x="769.00" y="197.47" width="10" height="10" fill="#bf4819"/>
+</g>
+<rect x="803.00" y="260.00" width="10" height="10" fill="#bf4819"/>
+<text x="822.00" y="270.00" font-size="19" font-weight="700" fill="#bf4819" text-anchor="start">4.149</text>
+<text x="32.00" y="365.00" font-size="17" font-weight="700" fill="#152c44" text-anchor="start">Peak RSS  /  MiB  ·  expanded scale</text>
+<path d="M106 517.00H770" stroke="#dce4eb"/>
+<text x="90.00" y="522.00" font-size="15" font-weight="400" fill="#425569" text-anchor="end">1025</text>
+<path d="M106 490.60H770" stroke="#dce4eb"/>
+<text x="90.00" y="495.60" font-size="15" font-weight="400" fill="#425569" text-anchor="end">1026</text>
+<path d="M106 464.20H770" stroke="#dce4eb"/>
+<text x="90.00" y="469.20" font-size="15" font-weight="400" fill="#425569" text-anchor="end">1027</text>
+<path d="M106 437.80H770" stroke="#dce4eb"/>
+<text x="90.00" y="442.80" font-size="15" font-weight="400" fill="#425569" text-anchor="end">1028</text>
+<path d="M106 411.40H770" stroke="#dce4eb"/>
+<text x="90.00" y="416.40" font-size="15" font-weight="400" fill="#425569" text-anchor="end">1029</text>
+<path d="M106 385.00H770" stroke="#dce4eb"/>
+<text x="90.00" y="390.00" font-size="15" font-weight="400" fill="#425569" text-anchor="end">1030</text>
+<text x="106.00" y="540.00" font-size="15" font-weight="400" fill="#425569" text-anchor="middle">1</text>
+<text x="272.00" y="540.00" font-size="15" font-weight="400" fill="#425569" text-anchor="middle">2</text>
+<text x="438.00" y="540.00" font-size="15" font-weight="400" fill="#425569" text-anchor="middle">4</text>
+<text x="604.00" y="540.00" font-size="15" font-weight="400" fill="#425569" text-anchor="middle">8</text>
+<text x="770.00" y="540.00" font-size="15" font-weight="400" fill="#425569" text-anchor="middle">16</text>
+<text x="802.00" y="410.00" font-size="15" font-weight="400" fill="#425569" text-anchor="start">At 16 workers</text>
+<polyline points="102.00,474.51 268.00,471.83 434.00,465.54 600.00,447.80 766.00,408.20" stroke="#007780" stroke-width="2.8" fill="none"/>
+<g><title>Go, 1 workers, n=10, Peak RSS 1026.61 MiB, Q1–Q3 1026.59–1026.63</title>
+<path stroke="#007780" stroke-width="1.6" d="M102.00 474.02V475.13M97.00 474.02h10M97.00 475.13h10"/>
+<circle cx="102.00" cy="474.51" r="5" fill="#007780"/>
+</g>
+<g><title>Go, 2 workers, n=10, Peak RSS 1026.71 MiB, Q1–Q3 1026.70–1026.77</title>
+<path stroke="#007780" stroke-width="1.6" d="M268.00 470.34V472.11M263.00 470.34h10M263.00 472.11h10"/>
+<circle cx="268.00" cy="471.83" r="5" fill="#007780"/>
+</g>
+<g><title>Go, 4 workers, n=10, Peak RSS 1026.95 MiB, Q1–Q3 1026.94–1027.02</title>
+<path stroke="#007780" stroke-width="1.6" d="M434.00 463.76V465.88M429.00 463.76h10M429.00 465.88h10"/>
+<circle cx="434.00" cy="465.54" r="5" fill="#007780"/>
+</g>
+<g><title>Go, 8 workers, n=10, Peak RSS 1027.62 MiB, Q1–Q3 1027.56–1027.63</title>
+<path stroke="#007780" stroke-width="1.6" d="M600.00 447.47V449.43M595.00 447.47h10M595.00 449.43h10"/>
+<circle cx="600.00" cy="447.80" r="5" fill="#007780"/>
+</g>
+<g><title>Go, 16 workers, n=10, Peak RSS 1029.12 MiB, Q1–Q3 1029.10–1029.16</title>
+<path stroke="#007780" stroke-width="1.6" d="M766.00 407.15V408.64M761.00 407.15h10M761.00 408.64h10"/>
+<circle cx="766.00" cy="408.20" r="5" fill="#007780"/>
+</g>
+<circle cx="808.00" cy="438.00" r="5" fill="#007780"/>
+<text x="822.00" y="443.00" font-size="19" font-weight="700" fill="#007780" text-anchor="start">1029.12</text>
+<polyline points="110.00,480.65 276.00,480.29 442.00,478.53 608.00,473.64 774.00,466.78" stroke="#bf4819" stroke-width="2.8" fill="none"/>
+<g><title>Rust, 1 workers, n=10, Peak RSS 1026.38 MiB, Q1–Q3 1026.36–1026.42</title>
+<path stroke="#bf4819" stroke-width="1.6" d="M110.00 479.57V481.11M105.00 479.57h10M105.00 481.11h10"/>
+<rect x="105.00" y="475.65" width="10" height="10" fill="#bf4819"/>
+</g>
+<g><title>Rust, 2 workers, n=10, Peak RSS 1026.39 MiB, Q1–Q3 1026.39–1026.45</title>
+<path stroke="#bf4819" stroke-width="1.6" d="M276.00 478.66V480.29M271.00 478.66h10M271.00 480.29h10"/>
+<rect x="271.00" y="475.29" width="10" height="10" fill="#bf4819"/>
+</g>
+<g><title>Rust, 4 workers, n=10, Peak RSS 1026.46 MiB, Q1–Q3 1026.46–1026.46</title>
+<path stroke="#bf4819" stroke-width="1.6" d="M442.00 478.53V478.53M437.00 478.53h10M437.00 478.53h10"/>
+<rect x="437.00" y="473.53" width="10" height="10" fill="#bf4819"/>
+</g>
+<g><title>Rust, 8 workers, n=10, Peak RSS 1026.64 MiB, Q1–Q3 1026.58–1026.64</title>
+<path stroke="#bf4819" stroke-width="1.6" d="M608.00 473.58V475.23M603.00 473.58h10M603.00 475.23h10"/>
+<rect x="603.00" y="468.64" width="10" height="10" fill="#bf4819"/>
+</g>
+<g><title>Rust, 16 workers, n=10, Peak RSS 1026.90 MiB, Q1–Q3 1026.87–1026.90</title>
+<path stroke="#bf4819" stroke-width="1.6" d="M774.00 466.78V467.76M769.00 466.78h10M769.00 467.76h10"/>
+<rect x="769.00" y="461.78" width="10" height="10" fill="#bf4819"/>
+</g>
+<rect x="803.00" y="465.00" width="10" height="10" fill="#bf4819"/>
+<text x="822.00" y="475.00" font-size="19" font-weight="700" fill="#bf4819" text-anchor="start">1026.90</text>
+<text x="32.00" y="570.00" font-size="17" font-weight="700" fill="#152c44" text-anchor="start">Process CPU  /  %</text>
+<path d="M106 722.00H770" stroke="#dce4eb"/>
+<text x="90.00" y="727.00" font-size="15" font-weight="400" fill="#425569" text-anchor="end">0</text>
+<path d="M106 689.00H770" stroke="#dce4eb"/>
+<text x="90.00" y="694.00" font-size="15" font-weight="400" fill="#425569" text-anchor="end">400</text>
+<path d="M106 656.00H770" stroke="#dce4eb"/>
+<text x="90.00" y="661.00" font-size="15" font-weight="400" fill="#425569" text-anchor="end">800</text>
+<path d="M106 623.00H770" stroke="#dce4eb"/>
+<text x="90.00" y="628.00" font-size="15" font-weight="400" fill="#425569" text-anchor="end">1200</text>
+<path d="M106 590.00H770" stroke="#dce4eb"/>
+<text x="90.00" y="595.00" font-size="15" font-weight="400" fill="#425569" text-anchor="end">1600</text>
+<text x="106.00" y="745.00" font-size="15" font-weight="400" fill="#425569" text-anchor="middle">1</text>
+<text x="272.00" y="745.00" font-size="15" font-weight="400" fill="#425569" text-anchor="middle">2</text>
+<text x="438.00" y="745.00" font-size="15" font-weight="400" fill="#425569" text-anchor="middle">4</text>
+<text x="604.00" y="745.00" font-size="15" font-weight="400" fill="#425569" text-anchor="middle">8</text>
+<text x="770.00" y="745.00" font-size="15" font-weight="400" fill="#425569" text-anchor="middle">16</text>
+<text x="802.00" y="615.00" font-size="15" font-weight="400" fill="#425569" text-anchor="start">At 16 workers</text>
+<polyline points="102.00,713.73 268.00,705.78 434.00,690.94 600.00,664.82 766.00,627.51" stroke="#007780" stroke-width="2.8" fill="none"/>
+<g><title>Go, 1 workers, n=10, Process CPU 100.2 %, Q1–Q3 100.2–100.3</title>
+<path stroke="#007780" stroke-width="1.6" d="M102.00 713.73V713.73M97.00 713.73h10M97.00 713.73h10"/>
+<circle cx="102.00" cy="713.73" r="5" fill="#007780"/>
+</g>
+<g><title>Go, 2 workers, n=10, Process CPU 196.6 %, Q1–Q3 196.3–197.2</title>
+<path stroke="#007780" stroke-width="1.6" d="M268.00 705.73V705.81M263.00 705.73h10M263.00 705.81h10"/>
+<circle cx="268.00" cy="705.78" r="5" fill="#007780"/>
+</g>
+<g><title>Go, 4 workers, n=10, Process CPU 376.5 %, Q1–Q3 375.8–379.8</title>
+<path stroke="#007780" stroke-width="1.6" d="M434.00 690.67V691.00M429.00 690.67h10M429.00 691.00h10"/>
+<circle cx="434.00" cy="690.94" r="5" fill="#007780"/>
+</g>
+<g><title>Go, 8 workers, n=10, Process CPU 693.1 %, Q1–Q3 685.8–698.7</title>
+<path stroke="#007780" stroke-width="1.6" d="M600.00 664.36V665.42M595.00 664.36h10M595.00 665.42h10"/>
+<circle cx="600.00" cy="664.82" r="5" fill="#007780"/>
+</g>
+<g><title>Go, 16 workers, n=10, Process CPU 1145.3 %, Q1–Q3 1107.4–1209.0</title>
+<path stroke="#007780" stroke-width="1.6" d="M766.00 622.25V630.64M761.00 622.25h10M761.00 630.64h10"/>
+<circle cx="766.00" cy="627.51" r="5" fill="#007780"/>
+</g>
+<circle cx="808.00" cy="643.00" r="5" fill="#007780"/>
+<text x="822.00" y="648.00" font-size="19" font-weight="700" fill="#007780" text-anchor="start">1145.3</text>
+<polyline points="110.00,713.75 276.00,706.08 442.00,692.06 608.00,668.89 774.00,632.83" stroke="#bf4819" stroke-width="2.8" fill="none"/>
+<g><title>Rust, 1 workers, n=10, Process CPU 100.0 %, Q1–Q3 100.0–100.0</title>
+<path stroke="#bf4819" stroke-width="1.6" d="M110.00 713.75V713.75M105.00 713.75h10M105.00 713.75h10"/>
+<rect x="105.00" y="708.75" width="10" height="10" fill="#bf4819"/>
+</g>
+<g><title>Rust, 2 workers, n=10, Process CPU 192.9 %, Q1–Q3 192.2–193.3</title>
+<path stroke="#bf4819" stroke-width="1.6" d="M276.00 706.05V706.14M271.00 706.05h10M271.00 706.14h10"/>
+<rect x="271.00" y="701.08" width="10" height="10" fill="#bf4819"/>
+</g>
+<g><title>Rust, 4 workers, n=10, Process CPU 362.9 %, Q1–Q3 361.9–364.5</title>
+<path stroke="#bf4819" stroke-width="1.6" d="M442.00 691.93V692.14M437.00 691.93h10M437.00 692.14h10"/>
+<rect x="437.00" y="687.06" width="10" height="10" fill="#bf4819"/>
+</g>
+<g><title>Rust, 8 workers, n=10, Process CPU 643.8 %, Q1–Q3 635.1–650.8</title>
+<path stroke="#bf4819" stroke-width="1.6" d="M608.00 668.31V669.60M603.00 668.31h10M603.00 669.60h10"/>
+<rect x="603.00" y="663.89" width="10" height="10" fill="#bf4819"/>
+</g>
+<g><title>Rust, 16 workers, n=10, Process CPU 1080.8 %, Q1–Q3 1032.7–1204.2</title>
+<path stroke="#bf4819" stroke-width="1.6" d="M774.00 622.65V636.80M769.00 622.65h10M769.00 636.80h10"/>
+<rect x="769.00" y="627.83" width="10" height="10" fill="#bf4819"/>
+</g>
+<rect x="803.00" y="670.00" width="10" height="10" fill="#bf4819"/>
+<text x="822.00" y="680.00" font-size="19" font-weight="700" fill="#bf4819" text-anchor="start">1080.8</text>
+<text x="32.00" y="768.00" font-size="13" font-weight="400" fill="#425569" text-anchor="start">Verified published</text>
+<text x="928.00" y="768.00" font-size="13" font-weight="400" fill="#425569" text-anchor="end">Worker count on horizontal axis</text>
+</svg>

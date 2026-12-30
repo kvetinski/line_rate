@@ -1,0 +1,445 @@
+{
+  "classification": "verified_published",
+  "completed_at_utc": "2026-12-30T06:04:42.186247Z",
+  "dataset": {
+    "expected_unique": 1100,
+    "size_bytes": 1073741837
+  },
+  "groups": [
+    {
+      "cache_mode": "preloaded",
+      "cpu_percent": {
+        "iqr": 0.02952290576472194,
+        "mad": 0.019758622472124898,
+        "median": 100.23651883547765,
+        "q1": 100.230731275919,
+        "q3": 100.26025418168372
+      },
+      "duration_ns": {
+        "iqr": 57326347.75,
+        "mad": 32320722.0,
+        "median": 3423465043.5,
+        "q1": 3400099062.0,
+        "q3": 3457425409.75
+      },
+      "expected_unique": 1100,
+      "language": "go",
+      "peak_rss_mib": {
+        "iqr": 0.0419921875,
+        "mad": 0.0234375,
+        "median": 1026.609375,
+        "q1": 1026.5859375,
+        "q3": 1026.6279296875
+      },
+      "precision_lost": false,
+      "sample_count": 10,
+      "source_schema": "linerate.benchmark_evidence/v2",
+      "throughput_gib_s": {
+        "iqr": 0.0048785821372585025,
+        "mad": 0.002742854207209905,
+        "median": 0.29210173348937163,
+        "q1": 0.2892327581774179,
+        "q3": 0.2941113403146764
+      },
+      "variant": "local-hashset",
+      "workers": 1
+    },
+    {
+      "cache_mode": "preloaded",
+      "cpu_percent": {
+        "iqr": 0.9338568068088762,
+        "mad": 0.6506074783108744,
+        "median": 196.559556856355,
+        "q1": 196.29472268368949,
+        "q3": 197.22857949049836
+      },
+      "duration_ns": {
+        "iqr": 38513509.0,
+        "mad": 22215990.5,
+        "median": 1708414024.5,
+        "q1": 1694158096.5,
+        "q3": 1732671605.5
+      },
+      "expected_unique": 1100,
+      "language": "go",
+      "peak_rss_mib": {
+        "iqr": 0.0673828125,
+        "mad": 0.05078125,
+        "median": 1026.7109375,
+        "q1": 1026.7001953125,
+        "q3": 1026.767578125
+      },
+      "precision_lost": false,
+      "sample_count": 10,
+      "source_schema": "linerate.benchmark_evidence/v2",
+      "throughput_gib_s": {
+        "iqr": 0.013119958844167279,
+        "mad": 0.007714978417426743,
+        "median": 0.5853388173046419,
+        "q1": 0.5771525297858637,
+        "q3": 0.590272488630031
+      },
+      "variant": "local-hashset",
+      "workers": 2
+    },
+    {
+      "cache_mode": "preloaded",
+      "cpu_percent": {
+        "iqr": 3.998475649150407,
+        "mad": 3.2269630448045348,
+        "median": 376.46793305295523,
+        "q1": 375.7828744560742,
+        "q3": 379.7813501052246
+      },
+      "duration_ns": {
+        "iqr": 26627306.75,
+        "mad": 7395382.0,
+        "median": 883647987.5,
+        "q1": 878780603.25,
+        "q3": 905407910.0
+      },
+      "expected_unique": 1100,
+      "language": "go",
+      "peak_rss_mib": {
+        "iqr": 0.080078125,
+        "mad": 0.037109375,
+        "median": 1026.94921875,
+        "q1": 1026.9365234375,
+        "q3": 1027.0166015625
+      },
+      "precision_lost": false,
+      "sample_count": 10,
+      "source_schema": "linerate.benchmark_evidence/v2",
+      "throughput_gib_s": {
+        "iqr": 0.03337153395578096,
+        "mad": 0.009473883488832602,
+        "median": 1.1316780061626646,
+        "q1": 1.1045695158192688,
+        "q3": 1.1379410497750497
+      },
+      "variant": "local-hashset",
+      "workers": 4
+    },
+    {
+      "cache_mode": "preloaded",
+      "cpu_percent": {
+        "iqr": 12.888923651545838,
+        "mad": 5.913137108718047,
+        "median": 693.1406695454414,
+        "q1": 685.8303813419664,
+        "q3": 698.7193049935122
+      },
+      "duration_ns": {
+        "iqr": 21831907.75,
+        "mad": 13307867.5,
+        "median": 506674177.0,
+        "q1": 500904761.5,
+        "q3": 522736669.25
+      },
+      "expected_unique": 1100,
+      "language": "go",
+      "peak_rss_mib": {
+        "iqr": 0.07421875,
+        "mad": 0.01953125,
+        "median": 1027.62109375,
+        "q1": 1027.5595703125,
+        "q3": 1027.6337890625
+      },
+      "precision_lost": false,
+      "sample_count": 10,
+      "source_schema": "linerate.benchmark_evidence/v2",
+      "throughput_gib_s": {
+        "iqr": 0.08293982458538762,
+        "mad": 0.05041172444016595,
+        "median": 1.9736585453017939,
+        "q1": 1.9134491451951616,
+        "q3": 1.9963889697805492
+      },
+      "variant": "local-hashset",
+      "workers": 8
+    },
+    {
+      "cache_mode": "preloaded",
+      "cpu_percent": {
+        "iqr": 101.67818354226074,
+        "mad": 59.933920846045,
+        "median": 1145.309475833728,
+        "q1": 1107.366693718829,
+        "q3": 1209.0448772610898
+      },
+      "duration_ns": {
+        "iqr": 54201145.75,
+        "mad": 31162440.0,
+        "median": 446630002.5,
+        "q1": 426435778.0,
+        "q3": 480636923.75
+      },
+      "expected_unique": 1100,
+      "language": "go",
+      "peak_rss_mib": {
+        "iqr": 0.056640625,
+        "mad": 0.021484375,
+        "median": 1029.12109375,
+        "q1": 1029.1044921875,
+        "q3": 1029.1611328125
+      },
+      "precision_lost": false,
+      "sample_count": 10,
+      "source_schema": "linerate.benchmark_evidence/v2",
+      "throughput_gib_s": {
+        "iqr": 0.26501580114670276,
+        "mad": 0.15271585205687965,
+        "median": 2.23908131445174,
+        "q1": 2.0808752944379405,
+        "q3": 2.3458910955846433
+      },
+      "variant": "local-hashset",
+      "workers": 16
+    },
+    {
+      "cache_mode": "preloaded",
+      "cpu_percent": {
+        "iqr": 0.02014856126976383,
+        "mad": 0.01051624999985279,
+        "median": 99.96753896443175,
+        "q1": 99.95668630710138,
+        "q3": 99.97683486837114
+      },
+      "duration_ns": {
+        "iqr": 19700523.5,
+        "mad": 8696691.0,
+        "median": 1712151036.5,
+        "q1": 1706796359.5,
+        "q3": 1726496883.0
+      },
+      "expected_unique": 1100,
+      "language": "rust",
+      "peak_rss_mib": {
+        "iqr": 0.05859375,
+        "mad": 0.01953125,
+        "median": 1026.376953125,
+        "q1": 1026.359375,
+        "q3": 1026.41796875
+      },
+      "precision_lost": false,
+      "sample_count": 10,
+      "source_schema": "linerate.benchmark_evidence/v2",
+      "throughput_gib_s": {
+        "iqr": 0.006679747831010774,
+        "mad": 0.002982314369233019,
+        "median": 0.5840621843941021,
+        "q1": 0.579213251503787,
+        "q3": 0.5858929993347978
+      },
+      "variant": "local-hashset",
+      "workers": 1
+    },
+    {
+      "cache_mode": "preloaded",
+      "cpu_percent": {
+        "iqr": 1.1002918609045764,
+        "mad": 0.6386601014767592,
+        "median": 192.9278992626787,
+        "q1": 192.20792550427592,
+        "q3": 193.3082173651805
+      },
+      "duration_ns": {
+        "iqr": 16082748.5,
+        "mad": 9161819.0,
+        "median": 875778186.5,
+        "q1": 867539618.75,
+        "q3": 883622367.25
+      },
+      "expected_unique": 1100,
+      "language": "rust",
+      "peak_rss_mib": {
+        "iqr": 0.0615234375,
+        "mad": 0.00390625,
+        "median": 1026.390625,
+        "q1": 1026.390625,
+        "q3": 1026.4521484375
+      },
+      "precision_lost": false,
+      "sample_count": 10,
+      "source_schema": "linerate.benchmark_evidence/v2",
+      "throughput_gib_s": {
+        "iqr": 0.02097410221444318,
+        "mad": 0.011943534608472639,
+        "median": 1.1418478977592885,
+        "q1": 1.1317140612152925,
+        "q3": 1.1526881634297357
+      },
+      "variant": "local-hashset",
+      "workers": 2
+    },
+    {
+      "cache_mode": "preloaded",
+      "cpu_percent": {
+        "iqr": 2.648639232488051,
+        "mad": 1.51582580254626,
+        "median": 362.9295958848199,
+        "q1": 361.89412882609673,
+        "q3": 364.5427680585848
+      },
+      "duration_ns": {
+        "iqr": 6976208.0,
+        "mad": 3711594.5,
+        "median": 452350664.0,
+        "q1": 451071706.0,
+        "q3": 458047914.0
+      },
+      "expected_unique": 1100,
+      "language": "rust",
+      "peak_rss_mib": {
+        "iqr": 0.0,
+        "mad": 0.0,
+        "median": 1026.45703125,
+        "q1": 1026.45703125,
+        "q3": 1026.45703125
+      },
+      "precision_lost": false,
+      "sample_count": 10,
+      "source_schema": "linerate.benchmark_evidence/v2",
+      "throughput_gib_s": {
+        "iqr": 0.03370845110616649,
+        "mad": 0.018307096950582302,
+        "median": 2.2106755556717084,
+        "q1": 2.1832350789237607,
+        "q3": 2.216943530029927
+      },
+      "variant": "local-hashset",
+      "workers": 4
+    },
+    {
+      "cache_mode": "preloaded",
+      "cpu_percent": {
+        "iqr": 15.694361530842002,
+        "mad": 8.056343909649456,
+        "median": 643.792420154949,
+        "q1": 635.1374971069938,
+        "q3": 650.8318586378358
+      },
+      "duration_ns": {
+        "iqr": 12378590.25,
+        "mad": 6385343.0,
+        "median": 243457474.0,
+        "q1": 238428572.0,
+        "q3": 250807162.25
+      },
+      "expected_unique": 1100,
+      "language": "rust",
+      "peak_rss_mib": {
+        "iqr": 0.0625,
+        "mad": 0.001953125,
+        "median": 1026.642578125,
+        "q1": 1026.58203125,
+        "q3": 1026.64453125
+      },
+      "precision_lost": false,
+      "sample_count": 10,
+      "source_schema": "linerate.benchmark_evidence/v2",
+      "throughput_gib_s": {
+        "iqr": 0.2067730997011461,
+        "mad": 0.11071426902634585,
+        "median": 4.107524291891009,
+        "q1": 3.9873588598671725,
+        "q3": 4.194131959568319
+      },
+      "variant": "local-hashset",
+      "workers": 8
+    },
+    {
+      "cache_mode": "preloaded",
+      "cpu_percent": {
+        "iqr": 171.4904985567482,
+        "mad": 87.66401022441329,
+        "median": 1080.8199546623239,
+        "q1": 1032.7431195958902,
+        "q3": 1204.2336181526384
+      },
+      "duration_ns": {
+        "iqr": 34095703.75,
+        "mad": 18653877.0,
+        "median": 241078578.5,
+        "q1": 222171321.25,
+        "q3": 256267025.0
+      },
+      "expected_unique": 1100,
+      "language": "rust",
+      "peak_rss_mib": {
+        "iqr": 0.037109375,
+        "mad": 0.0,
+        "median": 1026.90234375,
+        "q1": 1026.865234375,
+        "q3": 1026.90234375
+      },
+      "precision_lost": false,
+      "sample_count": 10,
+      "source_schema": "linerate.benchmark_evidence/v2",
+      "throughput_gib_s": {
+        "iqr": 0.6012409318896093,
+        "mad": 0.33184214006679147,
+        "median": 4.148855273622527,
+        "q1": 3.902187882751751,
+        "q3": 4.50342881464136
+      },
+      "variant": "local-hashset",
+      "workers": 16
+    }
+  ],
+  "limitations": [
+    {
+      "detail": "The validator counted records and computed SHA-256 in one sequential scan, which was the final intentional preload before the execution plan. Residency was not measured or guaranteed; this is not a claim that the full dataset remained warm.",
+      "id": "cache-residency"
+    },
+    {
+      "detail": "The runner records process affinity but does not pin CPUs unless the caller constrains affinity externally.",
+      "id": "cpu-affinity"
+    },
+    {
+      "detail": "CPU governor is recorded when discoverable; instantaneous frequency and thermal throttling are not controlled by the runner.",
+      "id": "frequency-thermal"
+    },
+    {
+      "detail": "mmap variants time scanning after the mapping is created; the streaming variant includes open/read work. Page faults during scan remain inside mmap timing.",
+      "id": "measurement-boundary"
+    },
+    {
+      "detail": "CPU utilization covers process launch through exit, including startup. 100% means one logical CPU. Peak RSS includes resident mapped pages and runtime memory.",
+      "id": "process-resources"
+    },
+    {
+      "detail": "Go/Rust numbers are subordinate implementation observations. Build profile and flags must be read before comparing languages.",
+      "id": "language-comparison"
+    }
+  ],
+  "published_at_utc": "2026-12-30T06:04:42.172890Z",
+  "row_counts": {
+    "eligible_measurements": 100,
+    "excluded": {
+      "correctness": 0,
+      "invalid_measurement": 0,
+      "non_ok_status": 0,
+      "nonzero_exit": 0,
+      "warmup": 10
+    },
+    "raw": 110
+  },
+  "run_id": "scaling-20261230T060212Z-9714292-1100u",
+  "schema": "linerate.benchmark_evidence/v2",
+  "source_measurements": "measurements.csv",
+  "source_schemas": [
+    "linerate.benchmark_evidence/v2"
+  ],
+  "statistics": {
+    "correctness_required": true,
+    "iqr_method": "linear interpolation at p25 and p75",
+    "primary": "median",
+    "throughput_source": "file_bytes divided by duration_ns for v2",
+    "variability": [
+      "median_absolute_deviation",
+      "interquartile_range"
+    ],
+    "warmups_included": false
+  }
+}
