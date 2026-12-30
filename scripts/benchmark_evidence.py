@@ -208,9 +208,11 @@ class Summary:
     q1_throughput_gib_s: float
     q3_throughput_gib_s: float
     iqr_throughput_gib_s: float
+    cpu_percent: Optional[Dict[str, float]] = None
+    peak_rss_mib: Optional[Dict[str, float]] = None
 
     def as_dict(self) -> Dict[str, Any]:
-        return {
+        group = {
             "source_schema": self.source_schema,
             "cache_mode": self.cache_mode,
             "language": self.language,
@@ -234,6 +236,9 @@ class Summary:
                 "iqr": self.iqr_throughput_gib_s,
             },
         }
+        if self.cpu_percent is not None:
+            group.update(cpu_percent=self.cpu_percent, peak_rss_mib=self.peak_rss_mib)
+        return group
 
 
 def read_measurements(path: Any) -> List[Observation]:
@@ -526,6 +531,13 @@ def summarize_observations(rows: Sequence[Observation]) -> List[Summary]:
         duration_stats = _robust_statistics(durations)
         throughput_stats = _robust_statistics(throughputs)
         schemas = sorted(set(row.source_schema for row in group))
+        cpu = rss = None
+        if schemas == [SCHEMA_ID]:
+            cpu = _robust_statistics([
+                100.0 * (row.cpu_user_ns + row.cpu_system_ns) / row.process_wall_ns
+                for row in group
+            ])
+            rss = _robust_statistics([row.peak_rss_kib / 1024.0 for row in group])
         unique_values = sorted(
             set(
                 row.expected_unique
@@ -556,6 +568,8 @@ def summarize_observations(rows: Sequence[Observation]) -> List[Summary]:
                 q1_throughput_gib_s=throughput_stats["q1"],
                 q3_throughput_gib_s=throughput_stats["q3"],
                 iqr_throughput_gib_s=throughput_stats["iqr"],
+                cpu_percent=cpu,
+                peak_rss_mib=rss,
             )
         )
 
@@ -708,6 +722,24 @@ def render_summary_markdown(document: Mapping[str, Any]) -> str:
             )
     else:
         lines.append("No eligible measured, successful, correctness-checked rows.")
+
+    if groups and all("cpu_percent" in group for group in groups):
+        for key, label in (("cpu_percent", "Process CPU (%)"), ("peak_rss_mib", "Peak RSS (MiB)")):
+            lines.extend([
+                "", "## " + label, "",
+                "| Cache | Language | Variant | Workers | n | Median | Q1 | Q3 | IQR | MAD |",
+                "|---|---|---|---:|---:|---:|---:|---:|---:|---:|",
+            ])
+            for group in groups:
+                cells = [
+                    _escape_markdown_cell(group[field])
+                    for field in ("cache_mode", "language", "variant", "workers", "sample_count")
+                ]
+                cells.extend(
+                    "{:.2f}".format(group[key][stat])
+                    for stat in ("median", "q1", "q3", "iqr", "mad")
+                )
+                lines.append("| " + " | ".join(cells) + " |")
 
     counts = document.get("row_counts") or {}
     excluded = counts.get("excluded") or {}
@@ -1079,7 +1111,54 @@ def _read_checksums(path: Path) -> Dict[str, str]:
     return result
 
 
-def validate_run(run_dir: Any, publication: bool = False) -> List[str]:
+def _featured_errors(manifest: Mapping[str, Any]) -> List[str]:
+    """Check the predeclared comparison after validating the complete bundle."""
+    errors = []
+    if _manifest_schema(manifest) != SCHEMA_ID:
+        errors.append("featured comparison requires v2 process measurements")
+    if manifest["build"]["profile"] != "portable" or manifest["cache"]["mode"] != "preloaded":
+        errors.append("featured comparison requires portable builds and preloaded input")
+    dataset = manifest["dataset"]
+    generator = dataset["generator"]
+    # The generator finishes the last record, which can add up to 15 bytes.
+    if not (
+        2 ** 30 <= dataset["size_bytes"] < 2 ** 30 + 16
+        and generator.get("requested_size_gib") == "1"
+        and generator.get("requested_cardinality") == dataset["expected_unique"]
+        and dataset["expected_unique"] in (1100, 1_000_000)
+        and generator["seed"] == 42 and generator["distribution"] == "uniform"
+        and dataset.get("sha256_after") == dataset["sha256"]
+    ):
+        errors.append("featured comparison requires the 1 GiB uniform seed-42 workload")
+    benchmark = manifest["benchmark"]
+    expected = {
+        (language, "local-hashset", workers)
+        for language in ("go", "rust") for workers in (1, 2, 4, 8, 16)
+    }
+    actual = {
+        (item["language"], item["variant"], item["workers"])
+        for item in benchmark["configurations"]
+    }
+    if actual != expected:
+        errors.append("featured comparison requires matched Go and Rust local-hashset sweeps")
+    if (benchmark["warmups"], benchmark["repetitions"], benchmark.get("ordering_seed")) != (1, 10, 42):
+        errors.append("featured comparison requires 1 warm-up, 10 measurements and order seed 42")
+    # Each configuration must occupy each execution position exactly once.
+    plan = _execution_plan(benchmark)
+    if any(item.get("execution_index") != i for i, item in enumerate(plan, 1)):
+        errors.append("featured comparison needs sequential execution indexes")
+    measured = [item for item in plan if item["phase"] == "measurement"]
+    for position in range(len(expected)):
+        column = measured[position::len(expected)]
+        if {(r["language"], r["variant"], r["workers"]) for r in column} != expected:
+            errors.append("featured comparison has unbalanced execution order")
+            break
+    return errors
+
+
+def validate_run(
+    run_dir: Any, publication: bool = False, featured: bool = False
+) -> List[str]:
     """Return every validation error found for a run directory."""
 
     run_path = Path(run_dir)
@@ -1089,6 +1168,12 @@ def validate_run(run_dir: Any, publication: bool = False) -> List[str]:
             "staging, hidden, .publishing, or incomplete paths cannot be published"
         )
     errors.extend(_validate_run_contents(run_path, publication=publication))
+    if featured and not errors:
+        manifest = load_manifest(run_path)
+        if not publication and manifest.get("classification") != "verified_published":
+            errors.append("offline featured check requires a verified published run")
+        else:
+            errors.extend(_featured_errors(manifest))
     return _deduplicate(errors)
 
 
@@ -1109,7 +1194,8 @@ def _validate_run_contents(run_path: Path, publication: bool) -> List[str]:
     except EvidenceError as exc:
         return errors + [str(exc)]
 
-    errors.extend(_manifest_errors(manifest, publication=publication))
+    strict = publication or manifest.get("classification") == "verified_published"
+    errors.extend(_manifest_errors(manifest, publication=strict))
     if manifest.get("status") != "complete":
         errors.append(
             "manifest status must be complete, got {!r}".format(
@@ -1134,8 +1220,8 @@ def _validate_run_contents(run_path: Path, publication: bool) -> List[str]:
     errors.extend(_unexpected_bundle_entry_errors(run_path))
     errors.extend(_checksum_errors(run_path))
 
-    if publication:
-        errors.extend(_publication_errors(run_path, manifest, rows))
+    if strict:
+        errors.extend(_publication_errors(run_path, manifest, rows, rehash_dataset=publication))
 
     return _deduplicate(errors)
 
@@ -2202,6 +2288,7 @@ def _publication_errors(
     run_path: Path,
     manifest: Mapping[str, Any],
     rows: Sequence[Observation],
+    rehash_dataset: bool,
 ) -> List[str]:
     errors = []
     benchmark = manifest.get("benchmark")
@@ -2239,6 +2326,7 @@ def _publication_errors(
     dataset = manifest.get("dataset")
     if isinstance(dataset, Mapping):
         errors.extend(_dataset_metadata_snapshot_errors(run_path, dataset))
+    if rehash_dataset and isinstance(dataset, Mapping):
         dataset_path = _resolve_dataset_path(run_path, dataset.get("path"))
         if dataset_path is None or not dataset_path.is_file():
             errors.append("dataset path is unavailable for publication hash validation")

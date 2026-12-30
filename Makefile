@@ -27,7 +27,7 @@ export GOCACHE
 
 .PHONY: help run tutorial smoke ci format gofmt-check rustfmt-check lint go-vet \
 	rust-clippy shellcheck python-lint python-check docs-check race test-cross-language \
-	check-evidence publish-run validate-run check-publishable-run check-machine verify \
+	check-evidence publish-run validate-run check-featured-run check-publishable-run check-machine verify \
 	reproduce-results reproduce-charts build build-rust build-go test \
 	test-benchmark test-tools test-go-steps test-rust-steps test-step-builds \
 	test-steps drop-cache results charts clean
@@ -41,6 +41,7 @@ help:
 	@echo "  make publish-run RUN=...  Validate and promote a complete evidence run"
 	@echo "  make validate-run RUN=... Validate internal evidence integrity"
 	@echo "  make check-publishable-run RUN=... Apply the strict publication gate"
+	@echo "  make check-featured-run RUN=... Verify a published comparison offline"
 	@echo "  make check-machine Check tools, OS, disk, memory, chart inputs"
 	@echo "  make verify        Alias for the complete local CI gate"
 	@echo "  make reproduce-results Regenerate summaries/charts in a temporary directory and compare"
@@ -128,7 +129,11 @@ validate-run:
 
 check-publishable-run:
 	@test -n "$(RUN)" || { echo "usage: make check-publishable-run RUN=results/runs/<run-id>" >&2; exit 2; }
-	@python3 scripts/evidence.py validate "$(RUN)" --publication
+	@python3 scripts/evidence.py validate "$(RUN)" --publication $(if $(filter 1,$(FEATURED)),--featured)
+
+check-featured-run:
+	@test -n "$(RUN)" || { echo "usage: make check-featured-run RUN=results/published/<run-id>" >&2; exit 2; }
+	@python3 scripts/evidence.py validate "$(RUN)" --featured
 
 publish-run:
 	@test -n "$(RUN)" || { echo "usage: make publish-run RUN=results/runs/<run-id>" >&2; exit 2; }

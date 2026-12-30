@@ -36,6 +36,11 @@ def main() -> int:
         help="enforce strict publication-quality requirements",
     )
 
+    validate_parser.add_argument(
+        "--featured", action="store_true",
+        help="require the predeclared Go/Rust worker comparison",
+    )
+
     publish_parser = subparsers.add_parser(
         "publish", help="validate and atomically promote a run"
     )
@@ -59,7 +64,7 @@ def main() -> int:
             return 0
         if args.command == "validate":
             errors = validate_run(
-                Path(args.run), publication=bool(args.publication)
+                Path(args.run), publication=args.publication, featured=args.featured
             )
             if errors:
                 for error in errors:

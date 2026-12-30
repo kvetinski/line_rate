@@ -456,6 +456,54 @@ class EvidenceTestCase(unittest.TestCase):
             writer.writeheader()
             writer.writerows(rows)
 
+    def test_resource_statistics_exclude_warmups_and_preserve_multicore_cpu(self):
+        run_dir, rows = self.make_v2_run()
+        rows[0].update(cpu_user_ns=0, peak_rss_kib=1)
+        for index, row in enumerate(rows[1:], start=1):
+            row["peak_rss_kib"] = 1024 * index
+        self.write_v2_rows(run_dir / MEASUREMENTS_NAME, rows)
+        finalize_run(run_dir)
+        summary = json.loads((run_dir / SUMMARY_JSON_NAME).read_text())
+        group = summary["groups"][0]
+        self.assertEqual(group["sample_count"], 5)
+        self.assertEqual(group["cpu_percent"]["median"], 150)
+        self.assertEqual(group["cpu_percent"]["iqr"], 0)
+        self.assertEqual(group["peak_rss_mib"], {
+            "median": 3, "q1": 2, "q3": 4, "iqr": 2, "mad": 1,
+        })
+        self.assertIn("150.00", (run_dir / SUMMARY_MARKDOWN_NAME).read_text())
+        self.assertEqual(validate_run(run_dir, publication=True), [])
+        errors = validate_run(run_dir, publication=True, featured=True)
+        self.assertTrue(any("1 GiB" in error for error in errors))
+        self.assertTrue(any("matched Go and Rust" in error for error in errors))
+        published = publish_run(run_dir, self.root / "published")
+        self.dataset.unlink()
+        self.assertEqual(validate_run(published), [])
+        self.assertTrue(validate_run(published, publication=True))
+        self.assertTrue(validate_run(published, featured=True))
+
+    def test_featured_matrix_checks_every_execution_position(self):
+        run_dir, _ = self.make_v2_run()
+        manifest = evidence_module.load_manifest(run_dir)
+        dataset = manifest["dataset"]
+        dataset.update(size_bytes=GIB + 5, expected_unique=1100, sha256_after=dataset["sha256"])
+        dataset["generator"].update(requested_size_gib="1", requested_cardinality=1100)
+        configs = [
+            dict(language=lang, variant="local-hashset", workers=w)
+            for lang in ("go", "rust") for w in (1, 2, 4, 8, 16)
+        ]
+        order = [
+            dict(configs[(i + i // 10) % 10], phase="measurement", execution_index=i + 1)
+            for i in range(100)
+        ]
+        manifest["benchmark"].update(configurations=configs, execution_order=order,
+                                     ordering_seed=42, repetitions=10)
+        self.assertEqual(evidence_module._featured_errors(manifest), [])
+        order[1]["workers"], order[2]["workers"] = 4, 2
+        self.assertIn("unbalanced", str(evidence_module._featured_errors(manifest)))
+        configs.pop()
+        self.assertIn("matched", str(evidence_module._featured_errors(manifest)))
+
     def test_resource_provenance_is_required_for_v2(self):
         run_dir, rows = self.make_v2_run()
         path = run_dir / MEASUREMENTS_NAME
